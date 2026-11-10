@@ -18,7 +18,7 @@ import stat
 import sys
 import time
 
-from . import VERSION, contenido, huellas, idioma
+from . import VERSION, autoexec_cambios, contenido, huellas, idioma
 from .idioma import t
 
 NOMBRE_MARCA = "SDMAKER.INF"
@@ -139,17 +139,21 @@ def _opciones_texto(opciones):
     return "yenslash=%d,bufinsert=%d,dirk=%s,btm=%d" % (o["yenslash"], o["bufinsert"], o["dirk"], o["btm"])
 
 
-def texto_marca(ficheros, maquina, sistema, grupos, particiones, opciones):
-    """SDMAKER.INF (ASCII, CRLF): quien hizo la tarjeta, como, y el sha1 de cada fichero escrito (ruta: sha1)."""
+def texto_marca(ficheros, maquina, sistema, grupos, particiones, opciones, cambios=None):
+    """SDMAKER.INF (ASCII, CRLF): quien hizo la tarjeta, como, los cambios del usuario sobre el AUTOEXEC (seccion
+    [autoexec], solo si hay) y el sha1 de cada fichero escrito (ruta: sha1)."""
     L = ["MSX SD Maker", "VERSION=" + VERSION, "MAQUINA=" + maquina, "SISTEMA=" + sistema,
-         "GRUPOS=" + ",".join(sorted(grupos)), "PARTICIONES=%d" % particiones, "OPCIONES=" + _opciones_texto(opciones),
-         "[ficheros]"]
+         "GRUPOS=" + ",".join(sorted(grupos)), "PARTICIONES=%d" % particiones, "OPCIONES=" + _opciones_texto(opciones)]
+    if cambios:
+        L += ["[autoexec]"] + cambios.a_lineas()
+    L.append("[ficheros]")
     L += ["%s %s" % (sha, ruta.replace("/", "\\")) for ruta, sha in sorted(ficheros.items())]
     return ("\r\n".join(L) + "\r\n").encode("ascii", "replace")
 
 
 def leer_marca(tj):
-    """dict con las claves de SDMAKER.INF en mayusculas y "ficheros" {RUTA: sha1}; None si no hay marca."""
+    """dict con las claves de SDMAKER.INF en mayusculas, "ficheros" {RUTA: sha1} y "autoexec" (los cambios del usuario,
+    autoexec_cambios.Cambios; vacios si la marca no tiene esa seccion); None si no hay marca."""
     ruta = tj.buscar(NOMBRE_MARCA)
     if not ruta:
         return None
@@ -158,18 +162,21 @@ def leer_marca(tj):
     except OSError:
         return None
     m = {"ficheros": {}}
-    en_ficheros = False
+    seccion, cambios = None, []
     for linea in texto.splitlines():
         linea = linea.strip()
-        if linea.lower() == "[ficheros]":
-            en_ficheros = True
-        elif en_ficheros:
+        if linea.lower() in ("[ficheros]", "[autoexec]"):
+            seccion = linea.lower()
+        elif seccion == "[ficheros]":
             sha, _, r = linea.partition(" ")
             if len(sha) == 40 and r:
                 m["ficheros"][_k(r)] = sha
+        elif seccion == "[autoexec]":
+            cambios.append(linea)
         elif "=" in linea:
             k, _, v = linea.partition("=")
             m[k.strip().upper()] = v.strip()
+    m["autoexec"] = autoexec_cambios.Cambios.de_lineas(cambios)
     return m
 
 
@@ -187,10 +194,10 @@ def _sha_arbol(raiz):
     return out
 
 
-def poner_marca(raiz, maquina, sistema, grupos, particiones, opciones):
+def poner_marca(raiz, maquina, sistema, grupos, particiones, opciones, cambios=None):
     """Mete SDMAKER.INF en el arbol de una tarjeta nueva (proceso.crear), con el sha1 de lo que lleva."""
     contenido.meter_datos(raiz, NOMBRE_MARCA, texto_marca(_sha_arbol(raiz), maquina, sistema, grupos, particiones,
-                                                          opciones))
+                                                          opciones, cambios))
 
 
 # ------------------------------------------------------------------ detectar el sistema
@@ -269,18 +276,119 @@ def _lineas_autoexec_conocidas(raiz_sd):
 
 
 _RE_PATH = re.compile(r"^path\s+(a:\\|%1\\)[^;]*(;(a:\\|%1\\)[^;]*)*$")
+_RE_CARPETA = re.compile(r"^(a:\\|%1\\)")
 _RE_MAPDRV = re.compile(r"^mapdrv [b-i]: [2-8] 1 (0|3-2)$")
 _RE_ECO = re.compile(r"^echo (maped units [a-i](,[a-i])*|partitions 2-\d: .*)$")
 
 
-def es_autoexec_nuestro(datos, raiz_sd=None):
-    """Todas las lineas son de las que escribe este programa (de cualquier version)."""
+def es_autoexec_nuestro(datos, raiz_sd=None, cambios=None):
+    """Todas las lineas son de las que escribe este programa (de cualquier version) o lineas propias de los cambios
+    del usuario (autoexec_cambios.Cambios) y carpetas que el anade al PATH."""
     fijas = _lineas_autoexec_conocidas(raiz_sd)
+    norma = autoexec_cambios.norma
+    propias = {norma(x) for _, x in cambios.anadir} if cambios else set()
+    carpetas = set()
+    for c in cambios.path_anadir if cambios else ():
+        carpetas |= {norma(c), norma(c.replace("%1", "A:"))}
     for linea in datos.decode("latin-1").strip("\x1a").splitlines():
         l = linea.strip().lower()
-        if l and l not in fijas and not (_RE_PATH.match(l) or _RE_MAPDRV.match(l) or _RE_ECO.match(l)):
-            return False
+        if not l or l in fijas or norma(l) in propias or _RE_MAPDRV.match(l) or _RE_ECO.match(l):
+            continue
+        if _RE_PATH.match(l) or (carpetas and l.startswith("path ")
+                                 and all(_RE_CARPETA.match(f) or norma(f) in carpetas for f in l[5:].split(";"))):
+            continue
+        return False
     return True
+
+
+def _canon_carpeta(carpeta):
+    """La forma con la que se comparan las carpetas del PATH: sin mayusculas, y la unidad de arranque es A:\\ o %1\\
+    (A:\\UTIL y %1\\UTIL son la misma)."""
+    k = autoexec_cambios.norma(carpeta)
+    if k == "%1\\":
+        return "a:\\"
+    if len(k) > 3 and k.endswith("\\"):
+        k = k[:-1]
+    return "%1\\" + k[3:] if k.startswith("a:\\") and len(k) > 3 else k
+
+
+_RE_LINEA_PATH = re.compile(r"^\s*path\s+(\S.*)$", re.I)
+
+
+# Lineas que las primeras versiones no escribian: si la tarjeta es de antes de la marca (sin SDMAKER.INF) y no las lleva,
+# no es que el usuario las quitara.
+LINEAS_NUEVAS = ("set mgsdrv=%1\\util\\mgsdrv.com",)
+
+
+def deducir_cambios(datos, path, resto, raiz_sd=None, antigua=False):
+    """(Cambios, info): lo que hay que cambiar en el AUTOEXEC que genera SD Maker (path, resto = contenido.lineas_autoexec)
+    para llegar al de la tarjeta (datos). PATH: las carpetas automaticas que faltan son path_quitar y las otras
+    path_anadir (A:\\X y %1\\X son la misma). Lineas: las automaticas que faltan son quitar; las de la tarjeta que no son
+    automaticas de ahora y que SD Maker escribia en alguna version (o mapdrv / echo de particiones) se descartan, que se
+    regeneran; las demas (tambien las en blanco, REM y etiquetas) son propias, con por ancla la ultima automatica que las
+    precede ("" al principio, "path" tras el PATH, "$" si no hay ya ninguna automatica detras). Una segunda linea PATH es
+    propia. Lo que el modelo no admite (no ASCII, caracteres de control, carpetas con espacios) se deja fuera y se anota
+    en info como ("invalida", texto): [(codigo, texto)]. antigua: la tarjeta es de antes de la marca SDMAKER.INF."""
+    norma = autoexec_cambios.norma
+    fijas = _lineas_autoexec_conocidas(raiz_sd)
+    texto = datos.decode("latin-1").split("\x1a")[0]
+    lineas = re.split(r"\r\n|\r|\n", texto)
+    if lineas and lineas[-1] == "":
+        lineas.pop()
+    quedan = {}                                 # lo que se espera de cada linea automatica y no se ha visto aun
+    for x in resto:
+        quedan[norma(x)] = quedan.get(norma(x), 0) + 1
+    original = {norma(x): x for x in resto}
+    info, cambios = [], autoexec_cambios.Cambios()
+    carpetas_tarjeta, hay_path = None, False
+    clase = []                                  # por linea: ("path",) | ("auto", texto) | ("obsoleta",) | ("propia", texto)
+    for linea in lineas:
+        k = norma(linea)
+        m = _RE_LINEA_PATH.match(linea)
+        if m and not hay_path:
+            hay_path = True
+            carpetas_tarjeta = [c.strip() for c in m.group(1).split(";") if c.strip()]
+            clase.append(("path",))
+        elif quedan.get(k):
+            quedan[k] -= 1
+            clase.append(("auto", original[k]))
+        elif k and k not in original and (k in fijas or _RE_MAPDRV.match(k) or _RE_ECO.match(k)):
+            clase.append(("obsoleta",))
+        else:
+            clase.append(("propia", linea.strip()))
+    # PATH
+    automaticas = {_canon_carpeta(p) for p in path}
+    vistas = set()
+    for c in carpetas_tarjeta or []:
+        k = _canon_carpeta(c)
+        if k in vistas:
+            continue
+        vistas.add(k)
+        if k in automaticas:
+            continue
+        error = autoexec_cambios.valida_carpeta(c)
+        if error:
+            info.append(("invalida", t("ae.av.deducida_invalida", c[:40], error)))
+        else:
+            cambios.path_anadir.append(c)
+    cambios.path_quitar = [p for p in path if _canon_carpeta(p) not in vistas]
+    # lineas automaticas que faltan
+    cambios.quitar = [x for x in dict.fromkeys(resto) if quedan.get(norma(x))
+                      and not (antigua and norma(x) in LINEAS_NUEVAS)]
+    # lineas propias, con su ancla
+    ultima_auto = max([i for i, c in enumerate(clase) if c[0] in ("path", "auto")], default=-1)
+    ancla = ""
+    for i, c in enumerate(clase):
+        if c[0] == "path":
+            ancla = autoexec_cambios.CLAVE_PATH
+        elif c[0] == "auto":
+            ancla = c[1]
+        elif c[0] == "propia":
+            if c[1] and autoexec_cambios.valida_linea(c[1]):
+                info.append(("invalida", t("ae.av.deducida_invalida", c[1][:40], autoexec_cambios.valida_linea(c[1]))))
+            else:
+                cambios.anadir.append((autoexec_cambios.FIN if i > ultima_auto else ancla, c[1]))
+    return cambios, info
 
 
 def es_mmret_nuestro(datos, raiz_sd=None):
@@ -338,6 +446,7 @@ class Entrada:
         self.generado = False
         self.alt = None             # generados: nombre con el que se deja el nuevo si el usuario cambio el suyo
         self.alt_ok = False         # ... y ya esta ahi
+        self.copia = False          # generados: se guarda el que hay (.BAK en la tarjeta y una copia en el PC) antes de sustituirlo
         self.mtime = nodo.mtime if nodo is not None else None
         self._tam = None
 
@@ -404,6 +513,10 @@ class Plan:
         self._arboles = {}
         self.lista_grupos = []
         self.sistema_gen = "ninguno"        # el sistema con el que se hace el arbol de referencia
+        self.cambios = autoexec_cambios.Cambios()           # los del usuario sobre el AUTOEXEC (los de la marca o los editados)
+        self.cambios_marca = autoexec_cambios.Cambios()     # los que dice la marca
+        self.deduccion = None       # (Cambios, info) leidos del AUTOEXEC de la tarjeta, si no es el que daria SD Maker
+        self.leido = False          # se sustituye el AUTOEXEC de la tarjeta conservando lo que lleva (con copia del anterior)
 
     # --- lo que se escribira
     def grupos_efectivos(self):
@@ -426,6 +539,65 @@ class Plan:
                 return e
         return None
 
+    def poner_cambios(self, cambios, aceptado=False):
+        """Cambia los del AUTOEXEC (la ventana «Editar AUTOEXEC»): se rehace lo generado. aceptado: los ha dado por buenos
+        el usuario en el editor; si el AUTOEXEC de la tarjeta se habia leido (deduccion), se sustituye con copia."""
+        self.cambios = cambios.copia()
+        if aceptado and self.deduccion is not None:
+            self.leido = True
+        self._gen.clear()
+        self._arboles.clear()
+
+    def cambios_para_editar(self):
+        """Con lo que se abre el editor: los cambios del plan o, si el AUTOEXEC leido no se aplica solo, los deducidos."""
+        return self.deduccion[0] if self.deduccion is not None and not self.leido else self.cambios
+
+    def info_deduccion(self):
+        """Los avisos de haber leido el AUTOEXEC de la tarjeta (lo que no se ha podido conservar)."""
+        return [x for _, x in self.deduccion[1]] if self.deduccion is not None else []
+
+    def deducir(self):
+        """Si el AUTOEXEC de la tarjeta no es el que saldria con los cambios del plan (ni lo hizo SD Maker sin que se tocara),
+        lo lee y deduce los cambios (deducir_cambios). Si se leen enteros y cambian algo, pasan a ser los del plan y el
+        AUTOEXEC se sustituye conservandolos (leido); si no, se queda como antes (CAMBIADO y el nuevo al lado)."""
+        if not self.generar:
+            return
+        sistema = self.sistema_gen
+        if self.maquina == "fpga" and self.actual[0] in SISTEMAS_GEN:
+            sistema = self.actual[0]            # lo que llevaria hoy esa tarjeta, no el de destino
+        nombre = contenido.nombre_autoexec(sistema, self.opciones)
+        real = self.tj.buscar(nombre)
+        if real is None or os.path.isdir(real):
+            return
+        actual = _leer(real)
+        if (self.marca or {}).get("ficheros", {}).get(_k(nombre)) == sha1(actual):
+            return                              # lo escribimos nosotros y no se ha tocado: vale la marca
+        grupos = frozenset(self.presentes)
+        if sistema == self.sistema_gen:
+            raiz = self.arbol(grupos)
+        else:
+            raiz = contenido.arbol(sistema, grupos, self.particiones, self.raiz_sd, self.opciones)
+        if actual == contenido.autoexec(sistema, grupos, self.particiones, raiz, self.opciones, self.maquina, True,
+                                        self.cambios):
+            return
+        path, resto = contenido.lineas_autoexec(sistema, grupos, self.particiones, raiz, self.opciones, self.maquina)
+        cambios, info = deducir_cambios(actual, path, resto, self.raiz_sd, not self.marca)
+        self.deduccion = (cambios, info)
+        if cambios != self.cambios and not any(c == "invalida" for c, _ in info):
+            self.poner_cambios(cambios)
+            self.leido = True
+
+    def lineas_autoexec(self):
+        """(path, resto, raiz, nombre) del AUTOEXEC que llevaria la tarjeta (contenido.lineas_autoexec), o None si no se
+        genera."""
+        if not self.generar:
+            return None
+        grupos = self.grupos_efectivos()
+        raiz = self.arbol(grupos)
+        path, resto = contenido.lineas_autoexec(self.sistema_gen, grupos, self.particiones, raiz, self.opciones,
+                                                self.maquina)
+        return path, resto, raiz, contenido.nombre_autoexec(self.sistema_gen, self.opciones)
+
     def arbol(self, grupos):
         """El arbol que llevaria una tarjeta nueva con el sistema de destino y esos grupos (lo generan contenido.arbol)."""
         clave = frozenset(grupos)
@@ -434,7 +606,8 @@ class Plan:
             ocm_ = None
             if self.maquina == "ocm" and sistema != "ninguno":
                 ocm_ = {"pack": self.pack, "versiones": self.ocm["versiones"], "sistema": sistema}
-            self._arboles[clave] = contenido.arbol(sistema, grupos, self.particiones, self.raiz_sd, self.opciones, ocm_)
+            self._arboles[clave] = contenido.arbol(sistema, grupos, self.particiones, self.raiz_sd, self.opciones, ocm_,
+                                                   self.cambios)
         return self._arboles[clave]
 
     def generados(self):
@@ -468,7 +641,9 @@ class Plan:
                     elif ruta == "MM/MMRET.DAT":
                         e.estado = ACTUALIZAR if es_mmret_nuestro(actual, self.raiz_sd) else CAMBIADO
                     else:
-                        e.estado = ACTUALIZAR if es_autoexec_nuestro(actual, self.raiz_sd) else CAMBIADO
+                        e.estado = ACTUALIZAR if es_autoexec_nuestro(actual, self.raiz_sd, self.cambios) else CAMBIADO
+                    if self.leido and e.estado != IGUAL and ruta in ("AUTOEXEC.BAT", "AUTOEXEC.BTM"):
+                        e.estado, e.copia = ACTUALIZAR, True        # leido de la tarjeta: se sustituye, con copia
                     if e.estado == CAMBIADO and ruta != "MM/MMRET.DAT":
                         e.alt = ruta.rsplit(".", 1)[0] + ".NEW"
                         otro = self.tj.buscar(e.alt)
@@ -517,7 +692,11 @@ class Plan:
         return self.libre is None or self.bytes_necesarios() <= self.libre
 
     def hay_trabajo(self):
-        return bool(self.acciones() or self.bios_a_cambiar() or self.carpetas_nuevas())
+        return bool(self.acciones() or self.bios_a_cambiar() or self.carpetas_nuevas() or self.cambios_nuevos())
+
+    def cambios_nuevos(self):
+        """Los cambios del AUTOEXEC que se quieren no son los de la marca (hay que reescribirla)."""
+        return self.generar and self.cambios != self.cambios_marca
 
     def cambia_sistema(self):
         """Cambia el NEXTOR.SYS o el sistema de una tarjeta de MSXimus / MSXnano (hay que tener flasheado su pack)."""
@@ -555,6 +734,10 @@ class Plan:
             L.append(t("ac.t.release", self.release))
         if self.fs:
             L.append(t("ac.t.fs", self.fs))
+        if self.leido:
+            L.append(t("ac.t.autoexec_leido"))
+        elif self.deduccion is not None and self.deduccion[1]:
+            L.append(t("ac.t.autoexec_no_leido", "; ".join(self.info_deduccion())))
         L.append(t("ac.t.libre", idioma_mb(self.libre), idioma_mb(self.bytes_necesarios())) if self.libre is not None
                  else t("ac.t.necesario", idioma_mb(self.bytes_necesarios())))
         L.append(t("ac.t.destino", texto_sistema(self.destino)))
@@ -701,6 +884,8 @@ def analizar(raiz, sistema=None, anadir=(), forzar=(), maquina=None, pack=None, 
     plan = Plan(tj)
     plan.pack, plan.raiz_sd = pack, raiz_sd or contenido.carpeta_sd()
     plan.marca = leer_marca(tj)
+    if plan.marca:
+        plan.cambios, plan.cambios_marca = plan.marca["autoexec"].copia(), plan.marca["autoexec"].copia()
     plan.fs = fs if fs is not None else _detectar_fs(raiz)
     if plan.fs and plan.fs.upper() not in ("FAT", "FAT16", "FAT12"):
         plan.avisos.append(t("ac.av.fat32", plan.fs) if plan.fs.upper() == "FAT32" else t("ac.av.otro_fs", plan.fs))
@@ -831,6 +1016,9 @@ def analizar(raiz, sistema=None, anadir=(), forzar=(), maquina=None, pack=None, 
             raise ErrorActualizar(t("ac.err.grupo", g, ", ".join(plan.ausentes) or "-"))
         plan.anadir.add(g)
 
+    # --- el AUTOEXEC que no es el nuestro: se lee y se conserva lo del usuario
+    plan.deducir()
+
     # --- lo nuestro que ya no se usa: huellas conocidas (cualquier version) y lo que la marca dice que se escribio
     esperados = {_k(e.ruta) for e in plan.entradas} | set(GENERADOS)
     candidatas = {r: None for r in huellas.FICHEROS}
@@ -921,6 +1109,18 @@ def _destino(tj, e, modo):
     return existente or os.path.join(tj.asegurar_carpeta(carpeta) if carpeta else tj.raiz, nombre)
 
 
+def _copia_en_pc(real, carpeta_copias=None):
+    """Copia de un fichero de la tarjeta en la carpeta de copias del PC (con la fecha en el nombre); devuelve su ruta."""
+    carpeta = carpeta_copias or os.path.join(os.path.dirname(idioma.ruta_ajustes()), "copias")
+    os.makedirs(carpeta, exist_ok=True)
+    nombre, ext = os.path.splitext(os.path.basename(real))
+    copia = os.path.join(carpeta, "%s-%s%s" % (nombre, time.strftime("%Y%m%d-%H%M%S"), ext))
+    shutil.copy2(real, copia)
+    if os.path.getsize(copia) != os.path.getsize(real):
+        raise ErrorActualizar(t("ac.err.copia_bios", copia))
+    return copia
+
+
 def _escribir_seguro(tj, destino, datos, sha, mtime=None, copia=False):
     """Escribe datos en destino (ruta real, existente o no): a un temporal corto en la misma carpeta, fsync, se relee y
     compara el sha1 y se pone en su sitio con os.replace. Si algo falla, borra el temporal y deja el original. Con
@@ -999,7 +1199,8 @@ def aplicar(plan, aviso=None, appledouble=None, carpeta_copias=None):
         try:
             datos = e.datos()
             destino = _destino(tj, e, modo)
-            bak = _escribir_seguro(tj, destino, datos, e.sha_nueva, e.mtime, copia=modo == "forzar")
+            en_pc = _copia_en_pc(destino, carpeta_copias) if e.copia and os.path.exists(destino) else None
+            bak = _escribir_seguro(tj, destino, datos, e.sha_nueva, e.mtime, copia=modo == "forzar" or e.copia)
             tj.olvidar()
             escritos.append((destino, e.sha_nueva))
             if appledouble:
@@ -1009,6 +1210,11 @@ def aplicar(plan, aviso=None, appledouble=None, carpeta_copias=None):
                 informe.dejados.append(e.ruta)
                 continue
             ficheros_marca[_k(e.ruta)] = e.sha_nueva
+            if e.copia:
+                if bak:
+                    informe.copias.append("%s -> %s" % (e.ruta, os.path.basename(bak)))
+                if en_pc:
+                    informe.copias.append("%s -> %s" % (e.ruta, en_pc))
             if modo == "forzar":
                 informe.forzados.append(e.ruta)
                 if bak:
@@ -1039,12 +1245,13 @@ def aplicar(plan, aviso=None, appledouble=None, carpeta_copias=None):
     elif cambio:
         informe.errores.append(t("ac.err.bios_no_cambia"))
     # la marca, con lo que ha quedado bien
-    if escritos or informe.carpetas:
+    if escritos or informe.carpetas or plan.cambios_nuevos():
         aviso(t("ac.marca"), 0.92)
         try:
             efectivos = plan.grupos_efectivos()
             sistema = plan.destino if plan.destino != CONSERVAR else (plan.actual[0] or "ninguno")
-            datos = texto_marca(ficheros_marca, plan.maquina, sistema, efectivos, plan.particiones, plan.opciones)
+            datos = texto_marca(ficheros_marca, plan.maquina, sistema, efectivos, plan.particiones, plan.opciones,
+                                plan.cambios)
             destino = plan.tj.buscar(NOMBRE_MARCA) or os.path.join(tj.raiz, NOMBRE_MARCA)
             _escribir_seguro(tj, destino, datos, sha1(datos))
             escritos.append((destino, sha1(datos)))

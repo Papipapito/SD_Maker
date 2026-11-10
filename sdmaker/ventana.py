@@ -8,8 +8,8 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from . import (VERSION, actualizar, ayudante_macos, contenido, dispositivos, idioma, novedades, ocm, particiones,
-               proceso, ventana_actualizar, ventana_nextor, ventana_ocm)
+from . import (VERSION, actualizar, autoexec_cambios, ayudante_macos, contenido, dispositivos, idioma, novedades, ocm,
+               particiones, proceso, ventana_actualizar, ventana_autoexec, ventana_nextor, ventana_ocm)
 from .dispositivos import formato_tamano
 from .idioma import t as tx
 
@@ -34,6 +34,7 @@ class Ventana:
         d = contenido.OPCIONES_N3
         self.n3 = {k: tk.BooleanVar(value=d[k]) for k in ("yenslash", "bufinsert", "btm")}
         self.dirk = tk.StringVar(value=d["dirk"])
+        self.cambios = autoexec_cambios.Cambios.de_dict(idioma.leer_ajustes().get("autoexec"))     # los del AUTOEXEC
         self.nombre_idioma = tk.StringVar(value=dict(idioma.IDIOMAS)[idioma.actual()])
         self.pack = None                    # el OCM-SDBIOS Pack de KdL (ocm.Pack), si se encuentra
         self._pack_estado = ("buscando", None)      # buscando, leyendo (nombre), listo o error (texto)
@@ -149,6 +150,41 @@ class Ventana:
 
     def crear_bios_nextor(self):
         ventana_nextor.abrir(self.raiz)
+
+    def _pintar_boton_autoexec(self):
+        self.b_autoexec["text"] = self._puntos("v.autoexec_cambios" if self.cambios else "v.autoexec")
+
+    def editar_autoexec(self):
+        """«Editar AUTOEXEC»: con lo que esta marcado ahora; los cambios se guardan en ajustes.json y valen para las
+        tarjetas e imagenes que se creen."""
+        if self.trabajando:
+            return
+        sistema = self._sistema()
+        if sistema == "ninguno":
+            messagebox.showinfo(TITULO, tx("v.autoexec_ninguno"))
+            return
+        ocm_ = self.maquina.get() == "ocm"
+        if ocm_ and not self._listo_ocm():
+            return
+        try:
+            try:
+                plan = self.plan()
+            except ValueError:
+                plan = None
+            n = len(plan) if plan else 1
+            grupos, opciones = self._elegidos(), self._opciones()
+            raiz = contenido.arbol(sistema, grupos, n, None, opciones,
+                                   {"pack": self.pack, "bios": self.bios} if ocm_ else None)
+            path, resto = contenido.lineas_autoexec(sistema, grupos, n, raiz, opciones, "ocm" if ocm_ else "fpga")
+        except Exception as e:
+            messagebox.showerror(TITULO, tx("v.autoexec_error", "%s: %s" % (type(e).__name__, e)))
+            return
+        nuevo = ventana_autoexec.abrir(self.raiz, path, resto, raiz, self.cambios,
+                                       contenido.nombre_autoexec(sistema, opciones), ocm_)
+        if nuevo is not None:
+            self.cambios = nuevo
+            idioma.guardar_ajustes({"autoexec": nuevo.a_dict()})
+            self._pintar_boton_autoexec()
 
     def _maquina_elegida(self, conservar=False):
         """conservar: la ventana se ha rehecho (otro idioma): se vuelven a poner las casillas, con lo que estaba marcado."""
@@ -358,6 +394,9 @@ class Ventana:
             c.pack(side="left", padx=(0, 9))
         ttk.Button(fo, text=self._puntos("v.crear_pack"), command=self.crear_bios_nextor).pack(
             anchor="e", pady=(7, 0))
+        self.b_autoexec = ttk.Button(f3, text="", command=self.editar_autoexec)
+        self.b_autoexec.pack(anchor="e", pady=(8, 0))
+        self._pintar_boton_autoexec()
 
         f4 = card(derecha, tx("v.f4.mac"), tx("v.sub_arranque.mac"), expand=True)
         self.rej = ttk.Frame(f4, style="Card.TFrame")
@@ -482,6 +521,9 @@ class Ventana:
             c.pack(side="left", padx=(0, 10))
         ttk.Button(fo, text=self._puntos("v.crear_pack"), command=self.crear_bios_nextor).pack(
             anchor="e", padx=6, pady=(0, 4))
+        self.b_autoexec = ttk.Button(f3, text="", command=self.editar_autoexec)
+        self.b_autoexec.pack(anchor="e", padx=6, pady=(0, 6))
+        self._pintar_boton_autoexec()
 
         f4 = ttk.LabelFrame(self.raiz, text=tx("v.f4.cl"))
         f4.pack(fill="x", **p)
@@ -655,7 +697,7 @@ class Ventana:
 
     def _bloquear(self, si):
         self.trabajando = si
-        for b in (self.b_crear, self.b_act, self.b_imagen):
+        for b in (self.b_crear, self.b_act, self.b_imagen, self.b_autoexec):
             b.state(["disabled"] if si else ["!disabled"])
 
     def _listo_ocm(self):
@@ -698,7 +740,8 @@ class Ventana:
         if sys.platform == "darwin":
             datos_ocm = {"pack": self.pack, "bios": self.bios} if self.maquina.get() == "ocm" else None
             datos = ayudante_macos.datos_trabajo(t, plan, self._sistema(), self._elegidos(),
-                                                 self.etiqueta.get() or "MSX", self._opciones(), datos_ocm)
+                                                 self.etiqueta.get() or "MSX", self._opciones(), datos_ocm,
+                                                 self.cambios)
             self._lanzar_macos(datos, tx("v.la_tarjeta"))
             return
 
@@ -765,7 +808,7 @@ class Ventana:
         self.barra["value"] = 0
         sistema, grupos, etiqueta = self._sistema(), self._elegidos(), self.etiqueta.get() or "MSX"
         datos_ocm = {"pack": self.pack, "bios": self.bios} if self.maquina.get() == "ocm" else None
-        opciones = self._opciones()
+        opciones, cambios = self._opciones(), self.cambios.copia()
 
         def trabajo():
             dev = None
@@ -773,7 +816,7 @@ class Ventana:
                 dev = abrir()
                 inf = proceso.crear(dev, plan, sistema, grupos, etiqueta,
                                     lambda texto, f=None: self.cola.put(("aviso", texto, f)), opciones=opciones,
-                                    ocm=datos_ocm)
+                                    ocm=datos_ocm, cambios=cambios)
                 self.cola.put(("fin", inf, destino))
             except Exception as e:
                 self.cola.put(("error", "%s: %s" % (type(e).__name__, e), destino))

@@ -15,7 +15,7 @@ import zipfile
 import zlib
 from unittest import mock
 
-from sdmaker import actualizar, contenido, dispositivos, huellas, idioma, ocm, particiones, proceso, verificar
+from sdmaker import actualizar, autoexec_cambios, contenido, dispositivos, huellas, idioma, ocm, particiones, proceso, verificar
 
 idioma.fijar("es")
 GRUPOS = {"sofarun", "mm", "util", "wifi", "fonts", "hub", "ia"}
@@ -359,10 +359,224 @@ class DelUsuario(Base):
         self.assertTrue(os.path.exists(self.ruta("System Volume Information/IndexerVolumeGuid")))
 
 
+class AutoexecConCambios(Base):
+    """Los cambios del usuario sobre el AUTOEXEC (autoexec_cambios.py) viajan en SDMAKER.INF y la actualizacion los respeta."""
+    G = GRUPOS - {"hub"}
+
+    def cambios(self):
+        return autoexec_cambios.Cambios(quitar=["set MM=%1\\MM"], path_anadir=["%1\\JUEGOS"],
+                                        anadir=[('alias .BAS = "BASIC "', "echo MI LINEA"), ("$", "echo FIN")])
+
+    def hacer_con(self, cambios, grupos=None, particiones=2):
+        grupos = self.G if grupos is None else grupos
+        arbol = contenido.arbol("nextor214", grupos, particiones, None, None, None, cambios)
+        actualizar.poner_marca(arbol, "fpga", "nextor214", grupos, particiones, None, cambios)
+        volcar(arbol, self.tarjeta)
+
+    def test_la_tarjeta_lleva_los_cambios_en_el_inf_y_en_el_autoexec(self):
+        c = self.cambios()
+        self.hacer_con(c)
+        marca = actualizar.leer_marca(actualizar.Tarjeta(self.tarjeta))
+        self.assertEqual(marca["autoexec"], c)
+        inf = leer(self.ruta("SDMAKER.INF"))
+        self.assertLess(inf.index(b"[autoexec]"), inf.index(b"[ficheros]"))
+        lineas = leer(self.ruta("AUTOEXEC.BAT")).decode("ascii").split("\r\n")
+        self.assertIn("echo MI LINEA", lineas)
+        self.assertEqual(lineas[-2], "echo FIN")        # la ultima es el ^Z
+        self.assertNotIn("set MM=%1\\MM", lineas)
+        self.assertTrue(lineas[0].endswith(";%1\\JUEGOS"))
+        self.assertFalse(self.analiza().hay_trabajo())      # y sin tocar nada, la tarjeta esta al dia
+
+    def test_actualizar_conserva_los_cambios_sin_new(self):
+        c = self.cambios()
+        self.hacer_con(c)
+        plan = self.analiza(anadir=["hub"])
+        self.assertEqual(plan.cambios, c)
+        e = plan.por_ruta("AUTOEXEC.BAT")
+        self.assertEqual((e.estado, e.alt), (actualizar.ACTUALIZAR, None))
+        inf = actualizar.aplicar(plan, appledouble=False)
+        self.assertEqual(inf.errores, [])
+        self.assertFalse(os.path.exists(os.path.join(self.tarjeta, "AUTOEXEC.NEW")))
+        nuevo = leer(self.ruta("AUTOEXEC.BAT"))
+        self.assertEqual(nuevo, contenido.arbol("nextor214", GRUPOS, 2, None, None, None, c).hijo("AUTOEXEC.BAT").datos)
+        self.assertIn(b"echo MI LINEA", nuevo)
+        self.assertIn(b"echo Type HUBG", nuevo)     # lo automatico nuevo, tambien
+        self.assertEqual(actualizar.leer_marca(actualizar.Tarjeta(self.tarjeta))["autoexec"], c)
+        self.assertFalse(self.analiza().hay_trabajo())
+
+    def test_sin_la_huella_en_la_marca_las_lineas_propias_valen(self):
+        """Aunque el sha1 del AUTOEXEC no este en la marca, sus lineas son nuestras o propias de los cambios."""
+        c = self.cambios()
+        self.hacer_con(c)
+        texto = leer(self.ruta("SDMAKER.INF")).decode("ascii")
+        quitado = "\r\n".join(l for l in texto.split("\r\n") if not l.lower().endswith(" autoexec.bat"))
+        self.assertNotEqual(quitado, texto)
+        escribir(self.ruta("SDMAKER.INF"), quitado.encode("ascii"))
+        plan = self.analiza(anadir=["hub"])
+        self.assertEqual(plan.por_ruta("AUTOEXEC.BAT").estado, actualizar.ACTUALIZAR)
+        self.assertTrue(actualizar.es_autoexec_nuestro(leer(self.ruta("AUTOEXEC.BAT")), None, c))
+        self.assertFalse(actualizar.es_autoexec_nuestro(leer(self.ruta("AUTOEXEC.BAT"))))
+
+    def test_autoexec_editado_a_mano_se_deja_y_el_new_lleva_los_cambios(self):
+        c = self.cambios()
+        self.hacer_con(c)
+        escribir(self.ruta("AUTOEXEC.BAT"), leer(self.ruta("AUTOEXEC.BAT")).replace(b"echo FIN", b"echo LO MIO \xf1"))
+        plan = self.analiza(anadir=["hub"])
+        e = plan.por_ruta("AUTOEXEC.BAT")
+        self.assertEqual((e.estado, e.alt), (actualizar.CAMBIADO, "AUTOEXEC.NEW"))
+        actualizar.aplicar(plan, appledouble=False)
+        self.assertIn(b"echo LO MIO", leer(self.ruta("AUTOEXEC.BAT")))
+        self.assertIn(b"echo FIN", leer(self.ruta("AUTOEXEC.NEW")))
+
+    def test_cambiar_los_cambios_al_actualizar_se_escriben_en_el_autoexec_y_en_la_marca(self):
+        self.hacer_con(autoexec_cambios.Cambios())
+        self.assertNotIn(b"[autoexec]", leer(self.ruta("SDMAKER.INF")))
+        plan = self.analiza()
+        self.assertFalse(plan.hay_trabajo())
+        nuevos = self.cambios()
+        plan.poner_cambios(nuevos)
+        self.assertTrue(plan.hay_trabajo())
+        e = plan.por_ruta("AUTOEXEC.BAT")
+        self.assertEqual((e.estado, e.alt), (actualizar.ACTUALIZAR, None))
+        inf = actualizar.aplicar(plan, appledouble=False)
+        self.assertEqual(inf.errores, [])
+        self.assertIn(b"echo MI LINEA", leer(self.ruta("AUTOEXEC.BAT")))
+        self.assertEqual(actualizar.leer_marca(actualizar.Tarjeta(self.tarjeta))["autoexec"], nuevos)
+        self.assertFalse(self.analiza().hay_trabajo())
+        # y quitarlos todos
+        plan = self.analiza()
+        plan.poner_cambios(autoexec_cambios.Cambios())
+        actualizar.aplicar(plan, appledouble=False)
+        self.assertEqual(leer(self.ruta("AUTOEXEC.BAT")),
+                         contenido.arbol("nextor214", self.G, 2).hijo("AUTOEXEC.BAT").datos)
+        self.assertNotIn(b"[autoexec]", leer(self.ruta("SDMAKER.INF")))
+
+    def test_marca_antigua_sin_seccion_no_tiene_cambios(self):
+        self.hacer(grupos=self.G, particiones=2)
+        plan = self.analiza()
+        self.assertEqual(plan.cambios, autoexec_cambios.Cambios())
+        self.assertFalse(plan.hay_trabajo())
+
+    def test_lineas_autoexec_del_plan(self):
+        self.hacer_con(self.cambios())
+        plan = self.analiza(anadir=["hub"])
+        path, resto, raiz, nombre = plan.lineas_autoexec()
+        self.assertEqual(nombre, "AUTOEXEC.BAT")
+        self.assertIn("%1\\hub", path)
+        self.assertIn("set MM=%1\\MM", resto)         # lo automatico, sin los cambios
+        self.assertIsNotNone(raiz.hijo("MM"))
+
+
+class AutoexecLeido(Base):
+    """Una tarjeta cuyo AUTOEXEC no es el que sale de sus cambios (hecha a mano, o sin [autoexec] en la marca): se lee y se
+    conservan sus lineas (plan.deduccion, plan.leido)."""
+    G = GRUPOS - {"hub"}
+
+    def hecha_y_editada(self, marca=True, extra=()):
+        """Tarjeta de la version actual sin cambios y su AUTOEXEC editado a mano: lineas en medio y al final, y una carpeta
+        menos en el PATH."""
+        self.hacer(grupos=self.G, particiones=2, marca=marca)
+        L = leer(self.ruta("AUTOEXEC.BAT")).decode("ascii").split("\r\n")[:-1]
+        L[0] = L[0].replace(";%1\\MM", "")
+        i = L.index("mode 80")
+        L[i + 1:i + 1] = ["echo MEDIO", "rem comentario"]
+        L += ["echo FINAL"] + list(extra)
+        escribir(self.ruta("AUTOEXEC.BAT"), ("\r\n".join(L) + "\r\n").encode("latin-1") + b"\x1a")
+        return L
+
+    def comprobar(self, anadir=("hub",)):
+        L = self.hecha_y_editada()
+        antes = leer(self.ruta("AUTOEXEC.BAT"))
+        plan = self.analiza(anadir=list(anadir))
+        self.assertTrue(plan.leido)
+        self.assertEqual(plan.deduccion[1], [])
+        e = plan.por_ruta("AUTOEXEC.BAT")
+        self.assertEqual((e.estado, e.alt, e.copia), (actualizar.ACTUALIZAR, None, True))
+        inf = actualizar.aplicar(plan, appledouble=False, carpeta_copias=os.path.join(self.tmp, "copias"))
+        self.assertEqual(inf.errores, [])
+        return L, antes, inf
+
+    def test_se_lee_se_conserva_y_se_guarda_copia(self):
+        L, antes, inf = self.comprobar()
+        nuevo = leer(self.ruta("AUTOEXEC.BAT")).decode("ascii").split("\r\n")
+        i = nuevo.index("mode 80")
+        self.assertEqual(nuevo[i + 1:i + 3], ["echo MEDIO", "rem comentario"])
+        self.assertEqual(nuevo[-2], "echo FINAL")            # la ultima es el ^Z
+        self.assertNotIn("%1\\MM", nuevo[0])
+        self.assertIn("%1\\hub", nuevo[0])                   # y lo nuevo (el programa que se anade) entra
+        self.assertIn("echo Type HUBG to start HUB Gui or HUB to CLI", nuevo)
+        # copia del anterior: .BAK en la tarjeta y otra en la carpeta de copias del PC
+        self.assertEqual(leer(self.ruta("AUTOEXEC.BAK")), antes)
+        pc = os.listdir(os.path.join(self.tmp, "copias"))
+        self.assertEqual(len(pc), 1)
+        self.assertEqual(leer(os.path.join(self.tmp, "copias", pc[0])), antes)
+        self.assertEqual(len(inf.copias), 2)
+        self.assertFalse(os.path.exists(os.path.join(self.tarjeta, "AUTOEXEC.NEW")))
+        # la marca lleva los cambios y ya esta al dia
+        marca = actualizar.leer_marca(actualizar.Tarjeta(self.tarjeta))
+        self.assertEqual(marca["autoexec"].path_quitar, ["%1\\MM"])
+        self.assertIn(b"[autoexec]", leer(self.ruta("SDMAKER.INF")))
+        plan = self.analiza()
+        self.assertFalse(plan.leido)
+        self.assertFalse(plan.hay_trabajo())
+
+    def test_sin_marca_tambien(self):
+        self.hecha_y_editada(marca=False)
+        plan = self.analiza(anadir=["hub"])
+        self.assertTrue(plan.leido)
+        self.assertEqual(plan.por_ruta("AUTOEXEC.BAT").estado, actualizar.ACTUALIZAR)
+        actualizar.aplicar(plan, appledouble=False, carpeta_copias=os.path.join(self.tmp, "copias"))
+        self.assertIn(b"echo MEDIO", leer(self.ruta("AUTOEXEC.BAT")))
+        self.assertIn(b"[autoexec]", leer(self.ruta("SDMAKER.INF")))
+
+    def test_sin_nada_mas_que_hacer_solo_se_apunta_en_la_marca(self):
+        """Si lo leido ya es el AUTOEXEC de la tarjeta, no se reescribe (ni hay copia): solo la marca."""
+        self.hecha_y_editada()
+        plan = self.analiza()
+        self.assertTrue(plan.leido)
+        self.assertEqual(plan.por_ruta("AUTOEXEC.BAT").estado, actualizar.IGUAL)
+        self.assertTrue(plan.hay_trabajo())
+        inf = actualizar.aplicar(plan, appledouble=False, carpeta_copias=os.path.join(self.tmp, "copias"))
+        self.assertEqual((inf.errores, inf.copias), ([], []))
+        self.assertFalse(os.path.exists(os.path.join(self.tarjeta, "AUTOEXEC.BAK")))
+        self.assertIn(b"[autoexec]", leer(self.ruta("SDMAKER.INF")))
+        self.assertFalse(self.analiza().hay_trabajo())
+
+    def test_no_ascii_se_deja_como_antes_y_el_editor_puede_aceptarlo(self):
+        self.hecha_y_editada(extra=["echo \xf1and\xfa"])
+        plan = self.analiza(anadir=["hub"])
+        self.assertFalse(plan.leido)
+        self.assertEqual([k for k, _ in plan.deduccion[1]], ["invalida"])
+        e = plan.por_ruta("AUTOEXEC.BAT")
+        self.assertEqual((e.estado, e.alt), (actualizar.CAMBIADO, "AUTOEXEC.NEW"))
+        self.assertIn("echo FINAL", [x for _, x in plan.deduccion[0].anadir])
+        # si el usuario abre el editor y acepta lo leido, se sustituye con copia
+        plan.poner_cambios(plan.cambios_para_editar(), aceptado=True)
+        e = plan.por_ruta("AUTOEXEC.BAT")
+        self.assertEqual((e.estado, e.copia), (actualizar.ACTUALIZAR, True))
+        # y sin aceptar, queda como antes
+        plan = self.analiza(anadir=["hub"])
+        actualizar.aplicar(plan, appledouble=False)
+        self.assertIn("\xf1".encode("latin-1"), leer(self.ruta("AUTOEXEC.BAT")))
+        self.assertTrue(os.path.exists(os.path.join(self.tarjeta, "AUTOEXEC.NEW")))
+        self.assertFalse(os.path.exists(os.path.join(self.tarjeta, "AUTOEXEC.BAK")))
+
+    def test_autoexec_de_nuestra_version_antigua_sigue_actualizandose_sin_cambios(self):
+        """Un AUTOEXEC con lineas que ya no escribimos (sin marca) no da cambios: se rehace como siempre."""
+        self.hacer(grupos=self.G, particiones=2, marca=False)
+        L = leer(self.ruta("AUTOEXEC.BAT")).decode("ascii").split("\r\n")[:-1]
+        L += ["echo Type BIOS.TXT for the BIOS on this card (SDBIOS n -R)"]       # una de otra maquina
+        escribir(self.ruta("AUTOEXEC.BAT"), ("\r\n".join(L) + "\r\n").encode("ascii") + b"\x1a")
+        plan = self.analiza(anadir=["hub"])
+        self.assertFalse(plan.leido)
+        self.assertEqual(plan.cambios, autoexec_cambios.Cambios())
+        self.assertEqual(plan.por_ruta("AUTOEXEC.BAT").estado, actualizar.ACTUALIZAR)
+
+
 class Generados(Base):
     def test_autoexec_cambiado_se_deja_y_el_nuevo_va_como_new(self):
         self.hacer(particiones=3)
-        mio = b"PATH A:\\;C:\\MIS\r\nECHO hola\r\n\x1a"
+        mio = b"PATH A:\\;C:\\MIS\r\nECHO hola \xf1\r\n\x1a"       # con un no ASCII no se puede leer: se deja
         escribir(self.ruta("AUTOEXEC.BAT"), mio)
         plan = self.analiza(raiz_sd=self.sd_nuevo())
         e = plan.por_ruta("AUTOEXEC.BAT")

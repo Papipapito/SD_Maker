@@ -16,7 +16,7 @@ import os
 import re
 import sys
 
-from . import carpeta_programa
+from . import autoexec_cambios, carpeta_programa
 from .fatfs import Nodo
 from .idioma import t
 
@@ -223,11 +223,11 @@ def ajustar_mmret(raiz, grupos, maquina):
         meter_datos(mm, nodo.nombre, nuevo, nodo.mtime)
 
 
-def arbol(sistema, grupos, particiones, raiz_sd=None, opciones=None, ocm=None):
+def arbol(sistema, grupos, particiones, raiz_sd=None, opciones=None, ocm=None, cambios=None):
     """Nodo raiz de la particion de arranque. particiones = cuantas hay en la tarjeta (para el MAPDRV); opciones = las
     de Nextor 3 (OPCIONES_N3); ocm = {"pack": ocm.Pack, "bios": [(nombre, receta)]} para la maquina "ocm" (el
     sistema lo deciden entonces sus BIOS: ocm.sistema_de). Con {"pack", "versiones": [2|3], "sistema"} (actualizar.py)
-    solo el sistema del pack, sin BIOS."""
+    solo el sistema del pack, sin BIOS. cambios = los del usuario sobre el AUTOEXEC (autoexec_cambios.Cambios)."""
     sd = raiz_sd or carpeta_sd()
     raiz = Nodo("", es_dir=True)
     maquina = "ocm" if ocm else "fpga"
@@ -263,15 +263,16 @@ def arbol(sistema, grupos, particiones, raiz_sd=None, opciones=None, ocm=None):
         for v in (["TMP"] if ocm else SIEMPRE):
             _asegurar_dir(raiz, v)
         raiz.hijos.append(Nodo(nombre_autoexec(sistema, opciones),
-                               datos=autoexec(sistema, grupos, particiones, raiz, opciones, maquina)))
+                               datos=autoexec(sistema, grupos, particiones, raiz, opciones, maquina, True, cambios)))
         if ocm:     # REBOOT.BAT: lo ejecuta MSX-DOS al volver de BASIC con CALL SYSTEM (el PATH se pierde)
-            meter_datos(raiz, "REBOOT.BAT", autoexec(sistema, grupos, particiones, raiz, opciones, maquina, False))
+            meter_datos(raiz, "REBOOT.BAT",
+                        autoexec(sistema, grupos, particiones, raiz, opciones, maquina, False, cambios))
     return raiz
 
 
-def autoexec(sistema, grupos, particiones, raiz, opciones=None, maquina="fpga", arranque=True):
-    """AUTOEXEC.BAT o .BTM (CRLF y ^Z al final, como los de MSX-DOS 2). %1 = unidad de arranque. arranque=False: el
-    REBOOT.BAT (solo PATH, alias y variables)."""
+def lineas_autoexec(sistema, grupos, particiones, raiz, opciones=None, maquina="fpga", arranque=True):
+    """(path, resto): las carpetas del PATH y las demas lineas del AUTOEXEC, tal como las hace SD Maker, con %1 = unidad
+    de arranque. arranque=False: las del REBOOT.BAT (solo PATH, alias y variables)."""
     n3 = sistema.startswith("nextor3")
     ocm = maquina == "ocm"
     o = opciones_n3(opciones)
@@ -289,10 +290,7 @@ def autoexec(sistema, grupos, particiones, raiz, opciones=None, maquina="fpga", 
     for clave, _, _, carpetas, _ in grupos_en_path(maquina):
         if clave in grupos:
             path += ["%1\\" + c for c in carpetas]
-    if not arranque:      # REBOOT.BAT: %1 no vale ahi; la de arranque es A:
-        path = [p.replace("%1", "A:") for p in path]
-    L = ["PATH " + ";".join(path), "SET TIMEZONE=+02:00", "mode 80",
-         'ALIAS .BAS = "BASIC "', 'ALIAS .ASC = "BASIC "']
+    L = ["SET TIMEZONE=+02:00", "mode 80", 'ALIAS .BAS = "BASIC "', 'ALIAS .ASC = "BASIC "']
     if "wifi" in grupos and not ocm:      # en el OCM, sin el ESP8266 conectado sntp para el arranque
         L.append("sntp pool.ntp.org /v")
     L.append("set temp %1\\TMP")
@@ -312,8 +310,7 @@ def autoexec(sistema, grupos, particiones, raiz, opciones=None, maquina="fpga", 
     elif hay("UTIL", "YENSLASH.COM") and not ocm:
         L.append("yenslash")
     if not arranque:
-        L = [x.replace("%1", "A:") for x in L if not x.startswith("mode")]
-        return ("\r\n".join(L) + "\r\n").encode("ascii") + b"\x1a"
+        return path, [x for x in L if not x.startswith("mode")]
     if hay("FONTS", "ISO-LAT1.FNT"):
         L.append("SET FONT0808=%1\\FONTS\\ISO-LAT1.FNT")
     if hay("UTIL", "LOGIN.COM"):
@@ -343,6 +340,17 @@ def autoexec(sistema, grupos, particiones, raiz, opciones=None, maquina="fpga", 
                 L.append("mapdrv %s: %d 1 %s" % (u.lower(), i + 2, donde))
         else:
             L.append("echo Partitions 2-%d: map them with CALL MAPDRV from BASIC" % particiones)
+    return path, L
+
+
+def autoexec(sistema, grupos, particiones, raiz, opciones=None, maquina="fpga", arranque=True, cambios=None):
+    """AUTOEXEC.BAT o .BTM (CRLF y ^Z al final, como los de MSX-DOS 2). %1 = unidad de arranque. arranque=False: el
+    REBOOT.BAT (solo PATH, alias y variables; %1 no vale ahi y la de arranque es A:). cambios = los del usuario
+    (autoexec_cambios.Cambios); en el REBOOT.BAT no entran sus lineas propias."""
+    path, resto = lineas_autoexec(sistema, grupos, particiones, raiz, opciones, maquina, arranque)
+    L = autoexec_cambios.componer(path, resto, cambios, arranque)
+    if not arranque:
+        L = [x.replace("%1", "A:") for x in L]
     return ("\r\n".join(L) + "\r\n").encode("ascii") + b"\x1a"
 
 

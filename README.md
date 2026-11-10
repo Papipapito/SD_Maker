@@ -23,6 +23,13 @@
 - (1.6) lets each OCM BIOS use its own compatible 16 KB Extra, Music and Option ROM modules, selected from the pack
   or from an external file;
 - (1.5.2) includes Z80BENCH 1.5.1, with memory-speed tests and Z380 support;
+- (1.9.0) **Edit AUTOEXEC…** shows the lines SD Maker generates for what is ticked, each with a checkbox to remove
+  it, and the `PATH` folders one by one. You can add your own lines (after the selected row), move them up and down,
+  and add folders to the `PATH`. It shows the final text and warns about non-ASCII characters, lines over 127
+  characters, a `PATH` over 255 and commands that do not exist on the card. The changes are kept in `ajustes.json`
+  and in the card's `SDMAKER.INF` (`[autoexec]` section), and **Update card** respects them: the `AUTOEXEC` is updated
+  with them, with no `AUTOEXEC.NEW`, and the same button there lets you change them on the card; on an already made card (or one with a hand-edited `AUTOEXEC`) it reads its `AUTOEXEC` and keeps what you added or removed, with a copy of the old one. See the AUTOEXEC
+  section of [`paquete/README.md`](paquete/README.md);
 - (1.8.2) patches SofaRun to show long file names: a one-column list with each file's long name and size, on the
   80-column screen with Nextor 2.1 or 3.0 (patch from [SofaRun_LFN](https://github.com/Papipapito/SofaRun_LFN); see
   `parches/sofarun-nombres-largos/`);

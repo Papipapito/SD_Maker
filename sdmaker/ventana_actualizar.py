@@ -4,11 +4,12 @@ El análisis y la escritura van en un hilo; los avisos llegan por una cola. Nunc
 confirmación que toque (cambio de sistema, ficheros del usuario que se quieren pisar)."""
 import os
 import queue
+import sys
 import threading
 import tkinter as tk
 from tkinter import font as tkfont, messagebox, ttk
 
-from . import actualizar, contenido, idioma
+from . import actualizar, contenido, idioma, ventana_autoexec
 from .actualizar import ACTUALIZAR, ANADIR, CAMBIADO, CONFIG, CONSERVAR, SIN_USO
 from .idioma import t as tx
 
@@ -54,6 +55,7 @@ class DialogoActualizar:
         self.hecho = False
         self.escribible = os.access(ruta, os.W_OK)
         self.toggles = {}               # iid -> ("grupo", clave) | ("forzar", ruta)
+        self.cambios_editados = None    # los del AUTOEXEC que se han editado aqui (aun sin escribir en la tarjeta)
         self.claves_destino = []
         self._ultimo_log = None
         self.top = tk.Toplevel(padre)
@@ -81,6 +83,8 @@ class DialogoActualizar:
         self.b_cancelar.pack(side="right")
         self.b_ok = ttk.Button(pie, text=tx("va.actualizar"), command=self._actualizar, state="disabled")
         self.b_ok.pack(side="right", padx=(0, 8))
+        self.b_autoexec = ttk.Button(pie, text="", command=self._editar_autoexec, state="disabled")
+        self.b_autoexec.pack(side="left")
         ttk.Label(f, text=tx("va.cabecera"), font=("TkDefaultFont", 14, "bold")).pack(anchor="w")
         ttk.Label(f, text=tx("va.sin_formatear"), wraplength=840, justify="left").pack(anchor="w", pady=(2, 8))
         self.resumen = ttk.Label(f, text="", justify="left", wraplength=840)
@@ -95,6 +99,7 @@ class DialogoActualizar:
         self.combo.pack(side="left", padx=8)
         self.combo.bind("<<ComboboxSelected>>", lambda e: self._cambiar_destino())
         self.recomendacion = ttk.Label(f, text="", justify="left", wraplength=840, foreground="#006000")
+        self.nota_autoexec = ttk.Label(f, text="", justify="left", wraplength=840)
         cuerpo = ttk.Frame(f)
         cuerpo.pack(fill="both", expand=True, pady=(8, 0))
         self.arbol = ttk.Treeview(cuerpo, columns=("marca", "detalle"), height=11, style="Act.Treeview")
@@ -140,6 +145,38 @@ class DialogoActualizar:
         self.b_cancelar.state(["disabled"] if si else ["!disabled"])
         if si:
             self.b_ok.state(["disabled"])
+        self._pintar_boton_autoexec()
+
+    def _pintar_boton_autoexec(self):
+        p = self.plan
+        texto = tx("va.autoexec_cambios" if p and p.cambios else "va.autoexec")
+        self.b_autoexec["text"] = texto if sys.platform == "darwin" else texto.replace("…", "...")
+        activo = p is not None and p.generar and not self.ocupado and self.escribible
+        self.b_autoexec.state(["!disabled"] if activo else ["disabled"])
+        if p is not None and p.leido:
+            self._texto(self.nota_autoexec, tx("va.autoexec_leido"), (2, 0), debajo=True)
+            self.nota_autoexec["foreground"] = "#006000"
+        elif p is not None and p.deduccion is not None and p.deduccion[1]:
+            self._texto(self.nota_autoexec, tx("va.autoexec_no_leido", "\n".join(p.info_deduccion())), (2, 0),
+                        debajo=True)
+            self.nota_autoexec["foreground"] = "#b00000"
+        else:
+            self._texto(self.nota_autoexec, "", (0, 0), debajo=True)
+
+    def _editar_autoexec(self):
+        """«Editar AUTOEXEC»: con los cambios de la tarjeta (los de su SDMAKER.INF); al aceptar valen para esta
+        actualizacion y se escriben en la marca nueva."""
+        p = self.plan
+        datos = p.lineas_autoexec() if p is not None and not self.ocupado else None
+        if datos is None:
+            return
+        path, resto, raiz, nombre = datos
+        nuevo = ventana_autoexec.abrir(self.top, path, resto, raiz, p.cambios_para_editar(), nombre, p.maquina == "ocm",
+                                       p.info_deduccion())
+        if nuevo is not None and (nuevo != p.cambios or p.deduccion is not None):
+            self.cambios_editados = nuevo
+            p.poner_cambios(nuevo, aceptado=True)
+            self._pintar()
 
     # ------------------------------------------------------------------ análisis
     def _analizar(self, sistema=None, anadir=(), forzar=()):
@@ -198,6 +235,7 @@ class DialogoActualizar:
                     else "", (0, 0), debajo=True)
         self._pintar_arbol()
         self._pintar_sitio()
+        self._pintar_boton_autoexec()
 
     def _texto(self, etiqueta, texto, pady, debajo=False):
         """Una etiqueta que solo ocupa sitio si tiene texto (encima o debajo de la fila del sistema de destino)."""
@@ -343,6 +381,8 @@ class DialogoActualizar:
                         self._log(m[1])
                 elif m[0] == "plan":
                     self.plan = m[1]
+                    if self.cambios_editados is not None:       # el analisis nuevo (otro destino) los conserva
+                        self.plan.poner_cambios(self.cambios_editados, aceptado=True)
                     self._ocupar(False)
                     self._pintar()
                 elif m[0] == "error_analisis":
@@ -364,6 +404,7 @@ class DialogoActualizar:
 
     def _terminado(self, inf):
         self.hecho = True
+        self.cambios_editados = None        # ya estan en la marca de la tarjeta
         for linea in inf.texto().splitlines():
             self._log(linea)
         self._ocupar(False)

@@ -1,4 +1,4 @@
-# MSX SD Maker 1.8.1 — preparar la tarjeta SD
+# MSX SD Maker 1.9.0 — preparar la tarjeta SD
 
 *[English version](README.md)*
 
@@ -278,6 +278,22 @@ Con **Nextor 3**, en lugar de `yenslash` van las líneas de sus opciones (`YENSL
 
 Puedes editar el `AUTOEXEC.BAT` desde Windows con el Bloc de notas. Guárdalo sin cambiarle el nombre.
 
+#### Editar el AUTOEXEC desde SD Maker
+
+Si quieres quitar alguna línea o añadir las tuyas sin tocar el fichero a mano, pulsa **Editar AUTOEXEC…** (en la ventana principal, justo debajo de las opciones de Nextor 3). Se abre una lista con lo que llevaría el `AUTOEXEC` con lo que tienes marcado ahora (sistema, programas, particiones y opciones):
+
+- **PATH**: una fila por carpeta. Desmarca la casilla de una para quitarla del `PATH`.
+- **Las demás líneas**, en su orden real, cada una con su casilla y su origen: *automática* (la genera SD Maker; desmárcala para quitarla) o *tuya*.
+- **Añadir línea…**: escribe la línea (solo ASCII, hasta 127 caracteres) y queda **detrás de la fila elegida** (sin fila elegida, al final). **Editar…** y **Quitar** valen para las tuyas; **Subir** y **Bajar** las mueven entre las demás. En una línea automática, el mismo botón la **desactiva** o la **activa**.
+- **Añadir carpeta al PATH…**: la carpeta se añade al final del `PATH`; escrita a secas (`JUEGOS`) es de la unidad de arranque (`%1\JUEGOS`).
+- **Volver a lo automático**: quita todos tus cambios.
+
+Debajo se ve el texto final y los avisos: caracteres que no son ASCII, líneas de más de 127 caracteres, un `PATH` de más de 255 caracteres y órdenes que no son internas de MSX-DOS / Nextor ni existen como `.COM`, `.BAT` o `.BTM` en la raíz o en el `PATH` de la tarjeta. Los avisos no impiden aceptar.
+
+Al **Aceptar**, los cambios se guardan en tu `ajustes.json` y valen para las tarjetas e imágenes que crees desde entonces; la tarjeta además los lleva en su `SDMAKER.INF`. Si cambias lo marcado (por ejemplo, otro programa), las líneas automáticas se rehacen y tus cambios siguen valiendo: tus líneas van detrás de la misma línea automática, o al final si esa ya no existe. Con un MSXBOOK / OneChipBook, el `REBOOT.BAT` lleva el `PATH` y las líneas automáticas que dejes activas, pero no las tuyas.
+
+**Actualizar tarjeta** respeta estos cambios: el `AUTOEXEC` de una tarjeta hecha con ellos se actualiza (sin `AUTOEXEC.NEW`) conservando tus líneas, y su botón **Editar AUTOEXEC…** abre el mismo editor con los cambios de esa tarjeta; los que aceptes se usan en la actualización y quedan en su `SDMAKER.INF`. En una tarjeta que no lleva cambios guardados (hecha con una versión anterior, o con el `AUTOEXEC` editado a mano en el MSX o en el PC), el editor **lee el `AUTOEXEC` de la tarjeta** y conserva lo que hayas añadido o quitado: tus líneas, en su sitio, y las líneas y carpetas del `PATH` que quitaste; lo que SD Maker escribía en otras versiones y ya no escribe se rehace. Antes de sustituirlo se guarda una copia del anterior: `AUTOEXEC.BAK` en la tarjeta y otra con la fecha en la carpeta de copias del PC (`copias`, junto a `ajustes.json`). Si el fichero lleva algo que no se puede conservar (caracteres que no son ASCII, por ejemplo), se deja como está y el nuevo va al lado como `AUTOEXEC.NEW`; con **Editar AUTOEXEC…** puedes revisar lo leído y aceptar para sustituirlo igualmente.
+
 ---
 
 ## 5. El primer arranque en el MSX
@@ -484,7 +500,7 @@ El diálogo enseña lo que lleva la tarjeta (máquina, sistema, versión de MSX 
 
 **Configuración que nunca se pisa**: `IA\ia.cfg` (tus claves), `SOFARUN\SR.INI`, `SROM.INI` y `SSMS.INI`, `MM\MM.HIS` y `MM.PHS`, `hub\CONFIG\` entero, y las carpetas `SAVES` y `SETTINGS`. `MM\MM.CFG` y las configuraciones de los editores de `musica\` (`mbfm.cfg`, `MBWAVE.CFG`) solo se actualizan si siguen siendo una versión publicada; si las has cambiado, se conservan. Si alguno falta, se copia.
 
-`AUTOEXEC.BAT` (o `.BTM`), `REBOOT.BAT` y `MM\MMRET.DAT` dependen de lo que lleva la tarjeta y se rehacen como en una tarjeta nueva. Si los cambiaste tú, se dejan y el nuevo `AUTOEXEC` va al lado como `AUTOEXEC.NEW`. En la raíz queda `SDMAKER.INF`, una marca de texto con la versión, la máquina, el sistema, los programas y el sha1 de cada fichero escrito; la escriben también las tarjetas nuevas.
+`AUTOEXEC.BAT` (o `.BTM`), `REBOOT.BAT` y `MM\MMRET.DAT` dependen de lo que lleva la tarjeta y se rehacen como en una tarjeta nueva. Si los cambiaste tú, se dejan y el nuevo `AUTOEXEC` va al lado como `AUTOEXEC.NEW`. En la raíz queda `SDMAKER.INF`, una marca de texto con la versión, la máquina, el sistema, los programas y el sha1 de cada fichero escrito; la escriben también las tarjetas nuevas. Si hiciste cambios en el `AUTOEXEC` (apartado «Editar el AUTOEXEC desde SD Maker»), la marca los lleva y la actualización los conserva.
 
 Cada fichero se escribe con un nombre temporal en su carpeta, se relee y compara, y solo entonces ocupa su sitio: si algo falla, queda el que había. Si no hay sitio se avisa antes y no se copia nada. Al acabar se vuelve a comparar todo lo escrito. Antes de sacar la tarjeta, **expúlsala con seguridad**.
 

@@ -13,11 +13,11 @@ import sys
 import tempfile
 import time
 
-from . import contenido, idioma, ocm, particiones, proceso
+from . import autoexec_cambios, contenido, idioma, ocm, particiones, proceso
 from . import dispositivos
 
 
-def datos_trabajo(tarjeta, plan, sistema, grupos, etiqueta, opciones, datos_ocm=None):
+def datos_trabajo(tarjeta, plan, sistema, grupos, etiqueta, opciones, datos_ocm=None, cambios=None):
     esperado = {k: tarjeta.get(k) for k in ("numero", "bytes", "modelo", "identidad")}
     ps = [{"numero": p.numero, "lba": p.lba, "sectores": p.sectores, "tipo": p.tipo,
            "activa": p.activa, "lba_ebr": p.lba_ebr} for p in plan]
@@ -26,7 +26,8 @@ def datos_trabajo(tarjeta, plan, sistema, grupos, etiqueta, opciones, datos_ocm=
         d_ocm = {"ruta": datos_ocm["pack"].ruta,
                  "bios": [[nombre, dict(receta)] for nombre, receta in datos_ocm["bios"]]}
     return {"formato": 1, "idioma": idioma.actual(), "tarjeta": esperado, "plan": ps, "sistema": sistema,
-            "grupos": sorted(grupos), "etiqueta": etiqueta, "opciones": dict(opciones), "ocm": d_ocm}
+            "grupos": sorted(grupos), "etiqueta": etiqueta, "opciones": dict(opciones), "ocm": d_ocm,
+            "autoexec": cambios.a_dict() if cambios else {}}
 
 
 def _comando_ayudante(ruta):
@@ -161,6 +162,7 @@ def ejecutar(ruta_trabajo):
         if not grupos <= validos:
             raise ValueError(idioma.t("am.grupos"))
         opciones = contenido.opciones_n3(d.get("opciones"))
+        cambios = autoexec_cambios.Cambios.de_dict(d.get("autoexec"))
 
         with open(progreso, "a", encoding="utf-8", buffering=1) as log:
             def aviso(texto, fraccion=None):
@@ -169,7 +171,7 @@ def ejecutar(ruta_trabajo):
             dev = dispositivos.DiscoMacOS(int(tarjeta["numero"]), esperada=tarjeta)
             try:
                 informe = proceso.crear(dev, plan, sistema, grupos, str(d.get("etiqueta") or "MSX"), aviso,
-                                         opciones=opciones, ocm=datos_ocm)
+                                         opciones=opciones, ocm=datos_ocm, cambios=cambios)
             finally:
                 dev.cerrar()
             avisos = [dev.aviso_cierre] if dev.aviso_cierre else []

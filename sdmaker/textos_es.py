@@ -603,4 +603,59 @@ TEXTOS = {
     "va.fin_errores": "La tarjeta se ha actualizado CON ERRORES:\n%s",
     "va.expulsar": "Antes de sacarla, expúlsala con seguridad (Windows: «Expulsar» en la bandeja del sistema; macOS: "
                    "arrastra el volumen a la papelera o pulsa Expulsar).",
+
+    # ventana_autoexec.py: Editar AUTOEXEC (y sus botones en las ventanas principal y de actualizar)
+    "v.autoexec": "Editar AUTOEXEC…",
+    "v.autoexec_cambios": "Editar AUTOEXEC… (con cambios)",
+    "v.autoexec_ninguno": "Sin sistema en la tarjeta no hay AUTOEXEC que editar.",
+    "v.autoexec_error": "No se ha podido preparar el AUTOEXEC:\n\n%s",
+    "va.autoexec": "Editar AUTOEXEC…",
+    "va.autoexec_cambios": "Editar AUTOEXEC… (con cambios)",
+    "ae.titulo": "Editar AUTOEXEC",
+    "ae.cabecera": "Editar el %s",
+    "ae.info": "Las líneas automáticas las genera SD Maker según lo que tienes marcado: desmárcalas para quitarlas. "
+               "Las líneas y carpetas tuyas se añaden donde las pongas. Los cambios se recuerdan para las próximas "
+               "tarjetas y se guardan en la tarjeta (SDMAKER.INF) para que «Actualizar tarjeta» los respete.",
+    "ae.nota_ocm": "El REBOOT.BAT lleva el PATH y las líneas automáticas que dejes activas, pero no las tuyas.",
+    "ae.col_texto": "Línea",
+    "ae.col_origen": "Origen",
+    "ae.origen_auto": "automática",
+    "ae.origen_propia": "tuya",
+    "ae.seccion_path": "PATH",
+    "ae.b_anadir": "Añadir línea…",
+    "ae.b_editar": "Editar…",
+    "ae.b_quitar": "Quitar",
+    "ae.b_desactivar": "Desactivar",
+    "ae.b_activar": "Activar",
+    "ae.b_subir": "Subir",
+    "ae.b_bajar": "Bajar",
+    "ae.b_carpeta": "Añadir carpeta al PATH…",
+    "ae.b_volver": "Volver a lo automático",
+    "ae.vista": "Así quedará:",
+    "ae.avisos": "Avisos",
+    "ae.sin_avisos": "Sin avisos.",
+    "ae.dlg_linea_titulo": "Línea del AUTOEXEC",
+    "ae.dlg_linea": "Escribe la línea (solo caracteres ASCII, hasta 127):",
+    "ae.dlg_carpeta_titulo": "Carpeta del PATH",
+    "ae.dlg_carpeta": "Carpeta que se añade al final del PATH, por ejemplo %1\\JUEGOS (%1 es la unidad de arranque):",
+    "ae.volver_pregunta": "¿Quitar todos tus cambios y volver al AUTOEXEC automático?",
+    "ae.err_titulo": "Línea no válida",
+    "ae.err_vacia": "No has escrito nada.",
+    "ae.err_ascii": "Solo se admiten caracteres ASCII (sin tildes, ñ ni otros símbolos): MSX-DOS no los entiende.",
+    "ae.err_control": "La línea lleva caracteres de control.",
+    "ae.err_carpeta": "Una carpeta del PATH no puede llevar espacios ni «;».",
+    "ae.av.no_ascii": "«%s» lleva caracteres que no son ASCII.",
+    "ae.av.larga": "La línea «%s…» tiene %d caracteres y MSX-DOS admite %d.",
+    "ae.av.path_larga": "El PATH tiene %d caracteres y MSX-DOS admite %d.",
+    "ae.av.orden": "«%s» no es una orden interna ni se encuentra como .COM, .BAT o .BTM en la raíz ni en el PATH de la "
+                   "tarjeta.",
+    "ae.av.deducida_invalida": "La línea «%s…» del AUTOEXEC de la tarjeta no se puede conservar: %s",
+    "ac.t.autoexec_leido": "AUTOEXEC: se han leído sus líneas de la tarjeta y se conservan (con copia del anterior)",
+    "ac.t.autoexec_no_leido": "AUTOEXEC: editado a mano y no se puede leer entero (%s); se deja como está",
+    "va.autoexec_leido": "Se han leído las líneas del AUTOEXEC de la tarjeta y se conserva lo que has añadido o quitado. "
+                         "Antes de sustituirlo se guarda una copia del anterior (.BAK en la tarjeta y otra en la carpeta "
+                         "de copias del PC).",
+    "va.autoexec_no_leido": "El AUTOEXEC de la tarjeta se ha editado a mano y no se puede leer entero, así que se deja como "
+                            "está y el nuevo va al lado como AUTOEXEC.NEW. Con «Editar AUTOEXEC…» puedes revisar sus líneas "
+                            "y aceptar para sustituirlo.\n%s",
 }

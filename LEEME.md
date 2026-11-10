@@ -28,6 +28,15 @@ antes de ocupar su sitio. También por la línea de órdenes (`MSXsdmaker.py act
 cambiar de Nextor exige tener flasheado el pack de BIOS de ese Nextor; en MSXBOOK cambia solo el bloque DISK de
 `OCM-BIOS.DAT`, en su sitio. Ver el apartado 12 de [`paquete/LEEME.md`](paquete/LEEME.md).
 
+**Editar AUTOEXEC** (SD Maker 1.9.0): el botón **Editar AUTOEXEC…** (en la ventana principal, bajo las opciones de
+Nextor 3) abre las líneas que genera SD Maker con lo que hay marcado: cada una con su casilla para quitarla, y las
+carpetas del `PATH` una a una. Se pueden añadir líneas propias (detrás de la fila elegida), subirlas y bajarlas, y añadir
+carpetas al `PATH`. Enseña el texto final y avisa de caracteres que no son ASCII, de líneas de más de 127 caracteres, de
+un `PATH` de más de 255 y de órdenes que no existen en la tarjeta. Los cambios se guardan en `ajustes.json` y en el
+`SDMAKER.INF` de la tarjeta (sección `[autoexec]`), y **Actualizar tarjeta** los respeta: el `AUTOEXEC` se actualiza con
+ellos, sin `AUTOEXEC.NEW`, y el mismo botón ahí permite cambiarlos en la tarjeta; en una tarjeta ya hecha (o con el `AUTOEXEC` editado a mano) lee su `AUTOEXEC` y conserva lo que hayas añadido o quitado, con copia del anterior. Ver el apartado del AUTOEXEC de
+[`paquete/LEEME.md`](paquete/LEEME.md).
+
 **Castellano e inglés** (SD Maker 1.7.4): selector **Idioma / Language** en la ventana; textos en
 `sdmaker/textos_es.py` y `textos_en.py`, el idioma se guarda en `ajustes.json` (en `%APPDATA%\MSXsdmaker`, o
 `~/Library/Application Support/MSXsdmaker` en macOS). Lo que se escribe en la tarjeta no cambia con el idioma.

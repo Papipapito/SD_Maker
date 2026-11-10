@@ -22,9 +22,10 @@ def etiqueta_particion(etiqueta, numero):
     return (etiqueta[:8].rstrip() + " %d" % numero)[:11]
 
 
-def crear(dev, plan, sistema, grupos, etiqueta="MSX", aviso=None, raiz_sd=None, opciones=None, ocm=None):
+def crear(dev, plan, sistema, grupos, etiqueta="MSX", aviso=None, raiz_sd=None, opciones=None, ocm=None, cambios=None):
     """plan = lista de particiones.Particion. aviso(texto, fraccion) informa del avance. opciones = las de Nextor 3
-    (contenido.OPCIONES_N3). ocm = {"pack", "bios"} para un MSXBOOK/1chipMSX (contenido.arbol). Devuelve un informe."""
+    (contenido.OPCIONES_N3). ocm = {"pack", "bios"} para un MSXBOOK/1chipMSX (contenido.arbol). cambios = los del
+    usuario sobre el AUTOEXEC (autoexec_cambios.Cambios). Devuelve un informe."""
     if ocm and plan[0].tipo != particiones.TIPO_FAT16:
         raise ValueError(idioma.t("p.ipl_fat16"))
     aviso = aviso or (lambda texto, fraccion=None: None)
@@ -42,10 +43,10 @@ def crear(dev, plan, sistema, grupos, etiqueta="MSX", aviso=None, raiz_sd=None, 
     if sistema != "ninguno" or grupos:
         if ocm:
             aviso(idioma.t("p.montando", ocm["pack"].texto()), 0.03)
-        arbol = contenido.arbol(sistema, grupos, len(plan), raiz_sd, opciones, ocm)
+        arbol = contenido.arbol(sistema, grupos, len(plan), raiz_sd, opciones, ocm, cambios)
         if sistema != "ninguno" or ocm:      # la marca para «Actualizar tarjeta» (no en las tarjetas sin sistema)
             actualizar.poner_marca(arbol, "ocm" if ocm else "fpga", sistema if not ocm else _sistema_ocm(ocm), grupos,
-                                   len(plan), opciones)
+                                   len(plan), opciones, cambios)
         informe["ficheros"], informe["bytes"] = contenido.resumen(arbol)
     total_ficheros = max(1, informe["ficheros"])
     hechos = [0]
