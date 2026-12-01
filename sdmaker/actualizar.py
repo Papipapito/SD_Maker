@@ -254,14 +254,15 @@ def _detectar_sistema(tj):
 
 # ------------------------------------------------------------------ lineas conocidas (AUTOEXEC, MMRET)
 _FIJAS = {}
+_CARPETAS = {}
 
 
-def _lineas_autoexec_conocidas(raiz_sd):
-    """Todas las lineas que contenido.autoexec puede escribir (menos PATH y MAPDRV, que se miran por su forma)."""
+def _conocidas(raiz_sd):
+    """Todas las lineas que contenido.autoexec puede escribir y todas las carpetas que pone en el PATH (canonicas)."""
     clave = raiz_sd or ""
     if clave not in _FIJAS:
         todos = {g[0] for g in contenido.GRUPOS}
-        lineas = set()
+        lineas, carpetas = set(), set()
         for sistema in ("nextor214", "nextor3", "msxdos"):
             raiz = contenido.arbol(sistema, todos, 1, raiz_sd)
             for grupos in (todos, set()):
@@ -271,8 +272,20 @@ def _lineas_autoexec_conocidas(raiz_sd):
                             for arranque in (True, False):
                                 texto = contenido.autoexec(sistema, grupos, n, raiz, o, maq, arranque)
                                 lineas.update(l.strip().lower() for l in texto.decode("ascii").strip("\x1a").splitlines())
-        _FIJAS[clave] = lineas
-    return _FIJAS[clave]
+                                path, _ = contenido.lineas_autoexec(sistema, grupos, n, raiz, o, maq, arranque)
+                                carpetas.update(_canon_carpeta(p) for p in path)
+        _FIJAS[clave], _CARPETAS[clave] = lineas, carpetas
+    return _FIJAS[clave], _CARPETAS[clave]
+
+
+def _lineas_autoexec_conocidas(raiz_sd):
+    """Todas las lineas que contenido.autoexec puede escribir (menos PATH y MAPDRV, que se miran por su forma)."""
+    return _conocidas(raiz_sd)[0]
+
+
+def _carpetas_path_conocidas(raiz_sd):
+    """Todas las carpetas que SD Maker pone en el PATH, en cualquier sistema y con cualquier programa (canonicas)."""
+    return _conocidas(raiz_sd)[1]
 
 
 _RE_PATH = re.compile(r"^path\s+(a:\\|%1\\)[^;]*(;(a:\\|%1\\)[^;]*)*$")
@@ -356,8 +369,12 @@ def deducir_cambios(datos, path, resto, raiz_sd=None, antigua=False):
             clase.append(("obsoleta",))
         else:
             clase.append(("propia", linea.strip()))
-    # PATH
+    # PATH. En una tarjeta de antes de la marca, las carpetas que SD Maker pone (en algun sistema) y las que faltan son
+    # de la version que la hizo (sin RoboPlay, BIN en vez de UTILS en Nextor 3...), no del usuario: se rehace el PATH
+    # y solo se conservan las carpetas que SD Maker no escribe nunca.
     automaticas = {_canon_carpeta(p) for p in path}
+    if antigua:
+        automaticas |= _carpetas_path_conocidas(raiz_sd)
     vistas = set()
     for c in carpetas_tarjeta or []:
         k = _canon_carpeta(c)
@@ -371,7 +388,7 @@ def deducir_cambios(datos, path, resto, raiz_sd=None, antigua=False):
             info.append(("invalida", t("ae.av.deducida_invalida", c[:40], error)))
         else:
             cambios.path_anadir.append(c)
-    cambios.path_quitar = [p for p in path if _canon_carpeta(p) not in vistas]
+    cambios.path_quitar = [] if antigua else [p for p in path if _canon_carpeta(p) not in vistas]
     # lineas automaticas que faltan
     cambios.quitar = [x for x in dict.fromkeys(resto) if quedan.get(norma(x))
                       and not (antigua and norma(x) in LINEAS_NUEVAS)]

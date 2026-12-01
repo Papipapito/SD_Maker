@@ -381,6 +381,21 @@ class Deducir(Base):
         c, info = actualizar.deducir_cambios((CRLF.join(con_mas) + CRLF).encode("ascii") + b"\x1a", path, resto)
         self.assertEqual((c, info), (ac.Cambios(), []))
 
+    def test_path_de_versiones_anteriores(self):
+        """Sin marca, el PATH de otra version (sin RoboPlay, BIN en vez de UTILS en Nextor 3...) no da cambios; las
+        carpetas que SD Maker no escribe nunca, si."""
+        grupos = set(g[0] for g in contenido.GRUPOS)
+        raiz = contenido.arbol("nextor3", grupos, 3)
+        path, resto = contenido.lineas_autoexec("nextor3", grupos, 3, raiz)
+        viejo = ["PATH A:\\;%1\\BIN;%1\\musica;%1\\SOFARUN;%1\\MM;%1\\UTIL;C:\\JUEGOS"] + resto
+        datos = (CRLF.join(viejo) + CRLF).encode("ascii") + b"\x1a"
+        c, info = actualizar.deducir_cambios(datos, path, resto, None, antigua=True)
+        self.assertEqual(info, [])
+        self.assertEqual((c.path_anadir, c.path_quitar), (["C:\\JUEGOS"], []))
+        # con marca, lo mismo es cambio del usuario
+        c, info = actualizar.deducir_cambios(datos, path, resto, None, antigua=False)
+        self.assertNotEqual(c.path_quitar, [])
+
     def test_editado_a_mano_en_medio_y_al_final(self):
         L = ["PATH A:\\;%1\\UTIL;C:\\JUEGOS", "mode 80", "echo hola", "rem un comentario", "", ":etiqueta",
              'ALIAS .BAS = "BASIC "', 'ALIAS .ASC = "BASIC "', "SET TIMEZONE=+01:00", "set temp %1\\TMP",
