@@ -44,7 +44,8 @@ ellos, sin `AUTOEXEC.NEW`, y el mismo botón ahí permite cambiarlos en la tarje
 **SofaRun con nombres largos** (SD Maker 1.8.2): `SOFARUN\SR.COM` lleva el parche de
 [SofaRun_LFN](https://github.com/Papipapito/SofaRun_LFN): lista en una columna con el nombre largo y el tamaño, en
 80 columnas con Nextor 2.1 o 3.0; ver `parches/sofarun-nombres-largos/LEEME.md`. **Actualizar tarjeta** lo cambia
-en las tarjetas que llevan el `SR.COM` anterior.
+en las tarjetas que llevan el `SR.COM` anterior. Desde la 1.9.1 ya no se para con «Out of TPA memory» en
+máquinas con algo menos de memoria, como el turbo R GT.
 
 **Multi Mente 2.07A+ RC5 con nombres largos** (SD Maker 1.7.3): `MM\` lleva la RC5 con el parche de
 [MultiMente_LFN](https://github.com/Papipapito/MultiMente_LFN); ver `parches/mm-nombres-largos/LEEME.md`.

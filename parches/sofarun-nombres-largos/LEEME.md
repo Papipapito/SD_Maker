@@ -13,7 +13,7 @@ Para parchear tu propio `SR.COM` sin instalar nada: [aplicador en línea](https:
 
 | Fichero | Qué es |
 |---|---|
-| `SR.COM` | El de SofaRun 8.1 que llevaba la tarjeta (34.929 bytes, sha1 `2f13bb73…`) + `SR_LFN.ips` de SofaRun_LFN `c0d3f0d`: 36.242 bytes, sha1 `c2f56896…` |
+| `SR.COM` | El de SofaRun 8.1 que llevaba la tarjeta (34.929 bytes, sha1 `2f13bb73…`) + `SR_LFN.ips` de SofaRun_LFN `48f9ef7`: 36.417 bytes, sha1 `49cbf6df…` |
 | El resto de `SOFARUN\` | Sin cambios |
 
 Hay que saber:
@@ -21,9 +21,11 @@ Hay que saber:
 - Hace falta Nextor 2.1 o 3.0, una partición FAT16 o FAT12 y la pantalla de 80 columnas. En 40 columnas la lista
   sigue como antes (8.3).
 - Los nombres largos son solo para ver: al lanzar un fichero y en los ajustes se usa el nombre 8.3.
+- Al arrancar no pide más memoria que el SofaRun original; si falta memoria, deja los nombres largos y la lista
+  queda en 8.3.
 - Caben unos 180-200 ficheros con nombre largo por carpeta.
 - El título del menú de juego sigue siendo el nombre 8.3.
-- Probado solo en openMSX (Nextor 2.1.4, FAT16) con el banco de SofaRun_LFN.
+- Probado en openMSX (Nextor 2.1.4, FAT16) con el banco de SofaRun_LFN y en un turbo R GT.
 
 ---
 
@@ -41,8 +43,9 @@ Louthrax's work and is not endorsed by Louthrax.
 To patch your own `SR.COM` without installing anything: [online applier](https://papipapito.github.io/SofaRun_LFN/aplicar.html).
 
 `SR.COM` = the SofaRun 8.1 `SR.COM` the card already carried (34,929 bytes, sha1 `2f13bb73…`) + `SR_LFN.ips`:
-36,242 bytes, sha1 `c2f56896…`. The rest of `SOFARUN\` is unchanged.
+36,417 bytes, sha1 `49cbf6df…`. The rest of `SOFARUN\` is unchanged.
 
 Needs Nextor 2.1 or 3.0, a FAT16 or FAT12 partition and the 80-column screen (in 40 columns the list is unchanged,
-8.3). Long names are display only: launching and settings use the 8.3 name. About 180-200 long-named files fit per
-folder. The game menu title stays 8.3. Tested only in openMSX (Nextor 2.1.4, FAT16).
+8.3). Long names are display only: launching and settings use the 8.3 name. At start-up it needs no more memory than
+the original SofaRun; if memory is short it drops the long names and the list stays 8.3. About 180-200 long-named files fit per
+folder. The game menu title stays 8.3. Tested in openMSX (Nextor 2.1.4, FAT16) and on a turbo R GT.
