@@ -54,7 +54,7 @@ already included in that pack, so a separate EXTRA pack is not required.
 | `paquete/` | The guide, licences and screenshots that go with the `.exe` |
 | `pruebas/` | Image tests with tools that are not ours (`sfdisk`, `fsck.fat`, `mtools`) |
 | `herramientas/` | `hacer_huellas.py`: generates `sdmaker/huellas.py` (the known versions of every card file) from the git history |
-| `construir_exe.bat` | Builds `dist\MSXsdmaker.exe` with PyInstaller, with `sd/` inside |
+| `construir_exe.bat` | Builds `dist\MSXsdmaker\MSXsdmaker.exe` (plus its `_internal` folder) with PyInstaller, with `sd/` inside |
 | `construir_macos.sh` | Builds the native `dist/MSXsdmaker.app` bundle and the macOS ZIP |
 | `hacer_zip.py`, `hacer_zip_macos.py` | Build the Windows and macOS release ZIPs |
 | `publicar_paquete.py` | Copies the `.exe` and the guide to the `MSXsdmaker/` folder of each machine's repository |

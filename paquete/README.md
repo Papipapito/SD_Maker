@@ -1,4 +1,4 @@
-# MSX SD Maker 1.9.0 — preparing the SD card
+# MSX SD Maker 1.9.2 — preparing the SD card
 
 *[Versión en castellano](LEEME.md)*
 
@@ -52,7 +52,7 @@ MSXnano/MSXimus BIOS packs and the final Nextor 3 tools in `UTILS`.
 
 ## 2. Opening the program
 
-1. Download the ZIP for your system from the [latest MSX SD Maker release](https://github.com/Papipapito/SD_Maker/releases/latest) and **unzip it** anywhere. It contains `MSXsdmaker.exe` or `MSXsdmaker.app`, this guide, and the `sd` folder with everything copied to the card (systems and programs). If you change or add a file in one of its folders, yours is copied; if you delete it, the program uses its bundled copy.
+1. Download the ZIP for your system from the [latest MSX SD Maker release](https://github.com/Papipapito/SD_Maker/releases/latest) and **unzip it** anywhere. It contains `MSXsdmaker.exe` (with its `_internal` folder, which must stay next to it) or `MSXsdmaker.app`, this guide, and the `sd` folder with everything copied to the card (systems and programs). If you change or add a file in one of its folders, yours is copied; if you delete it, the program uses its bundled copy.
 2. Put the card in the reader.
 3. Open `MSXsdmaker.exe` on Windows or `MSXsdmaker.app` on macOS.
 4. On Windows, accept the permission prompt. On macOS, the app asks only after you click **Prepare the card**. This is necessary because it writes the whole card, partition table included.

@@ -100,7 +100,7 @@ Aparte de SD Maker, el repositorio lleva **MSXimusZboot** (beta): un programa pe
 construir_exe.bat
 ```
 
-En Windows, `construir_exe.bat` hace `dist\MSXsdmaker.exe`. En macOS, `construir_macos.sh` hace `dist/MSXsdmaker.app` y su ZIP. Los dos llevan una copia interna de `sd/` y el paquete añade también la carpeta externa para poder personalizar su contenido.
+En Windows, `construir_exe.bat` hace `dist\MSXsdmaker\MSXsdmaker.exe` con su carpeta `_internal` (desde la 1.9.2 no es un solo fichero: el de un solo fichero se descomprimía en la carpeta temporal y Defender lo tomaba por un virus). En macOS, `construir_macos.sh` hace `dist/MSXsdmaker.app` y su ZIP. Los dos llevan una copia interna de `sd/` y el paquete añade también la carpeta externa para poder personalizar su contenido.
 
 Línea de órdenes (con Python), útil para probar con imágenes:
 
