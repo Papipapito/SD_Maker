@@ -22,7 +22,8 @@ MSXBOOK / OneChipBook / 1chipMSX: --maquina ocm [--pack RUTA] (el OCM-SDBIOS Pac
           o una --bios por cada una, la principal primero, con las opciones de make-sdb.cmd separadas por comas:
             --bios "OCM-BIOS.DAT=msx2p,nextor3,bsl,logo=2,wifi,extra=3" --bios "DA1=turbor,nextor3,logo-tr"
           tipo msx2p|turbor|msx2|msx1|msx2p33|vacia, disco nextor214|nextor3|megasd1|megasd2, teclado bsl|yen|wst,
-          logo=0-9|A-E|propio, wifi|sin-wifi, logo-tr|sin-logo-tr, extra=1|2|3. --programas defecto|todos|...
+          logo=0-9|A-E|propio, wifi|sin-wifi, logo-tr|sin-logo-tr, extra=1|2|3, menu-manual|menu-auto|sin-menu (el
+          menu de la SD en una MSX2+: con la G al encender, o en cada arranque). --programas defecto|todos|...
           (flash = PLDFLASH y SMXFLASH)"""
 import argparse
 import sys

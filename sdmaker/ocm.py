@@ -39,6 +39,9 @@ CARPETA = "OCM-SDBIOS"          # junto al programa: ahi se deja el pack de KdL
 #   wifi     BIOS del ESP8266 en la Option-ROM (MSX2+ y turboR)
 #   logo_tr  logo del turboR en la Option-ROM (solo turboR)
 #   extra    3 BASIC'n turbo 2.1, 2 BASIC'n plus 2.0, 1 ninguna
+#   menu     el menu de la SD de github.com/Papipapito/OCM-BIOS-menu (navegador de ROM/DSK, ZIP y File-Hunter), que va
+#            dentro de la Music-ROM: "no", "manual" (sale con la G pulsada al encender) o "auto" (en cada arranque).
+#            Solo MSX2+ (firmware 2) y con la MSX2PMUS.ROM del pack; sin CALL MUSIC. Ver poner_menu.
 #   modulos  ROMs de 16 KB que sustituyen los bloques extra, music u option. Cada valor es
 #            {"origen": "pack", "nombre": "UTIL.ROM"} o {"origen": "archivo", "ruta": "/.../UTIL.ROM"}.
 # Los bloques (firmware 2 y 3, y MSX1/MSX2): DISK 128K + MAIN 32K + EXTRA 16K + MUSIC 16K + SUB 16K + KANJI 32K +
@@ -76,8 +79,9 @@ MODULOS_SEGUROS = {
     "music": ["FREE16KB.ROM", "MSX2PMUS.ROM", "MSXTRMUS.ROM"],
     "option": ["FREE16KB.ROM", "EMPTYOPT.ROM", "ESP8266E.ROM", "ESP8266M.ROM", "MSXPPOPT.ROM", "MSXTROPT.ROM"],
 }
+MENUS = [("no", "o.menu.no"), ("manual", "o.menu.manual"), ("auto", "o.menu.auto")]
 DEFECTO = {"tipo": "msx2p", "disco": "nextor214", "teclado": "bsl", "logo": "2", "wifi": True, "logo_tr": True,
-           "extra": "3", "modulos": {}}
+           "extra": "3", "menu": "no", "modulos": {}}
 FLASHEO = ("PLDFLASH.COM", "SMXFLASH.COM")      # flashean el FPGA: solo si se piden (grupo "flash")
 NOMBRES = ["OCM-BIOS.DAT"] + ["ALT-BIOS.DA%d" % i for i in range(10)]
 
@@ -91,6 +95,7 @@ def que_se_puede(tipo):
     return {"discos": ["megasd1", "megasd2"] if tipo == "msx2p33" else [] if tipo == "vacia" else list(DISCOS),
             "teclados": list(MAIN.get(tipo, {})), "logo": tipo in ("msx2p", "msx2p33"),
             "wifi": tipo in ("msx2p", "turbor"), "logo_tr": tipo == "turbor", "extra": tipo != "vacia",
+            "menu": tipo == "msx2p",
             "modulos": (["extra", "music"] if tipo == "msx2p33" else [] if tipo == "vacia" else
                         ["extra", "music", "option"])}
 
@@ -113,6 +118,11 @@ def receta(r=None, **cambios):
         raise ValueError(_t("o.err.logo"))
     if o["extra"] not in {c for c, _, _ in EXTRAS}:
         raise ValueError(_t("o.err.extra"))
+    o["menu"] = str(o.get("menu") or "no").lower()
+    if o["menu"] not in {c for c, _ in MENUS}:
+        raise ValueError(_t("o.err.menu"))
+    if not q["menu"]:
+        o["menu"] = "no"
     modulos = o.get("modulos") or {}
     if not isinstance(modulos, dict):
         raise ValueError(_t("o.err.modulos_formato"))
@@ -138,12 +148,14 @@ def receta(r=None, **cambios):
         else:
             raise ValueError(_t("o.err.origen", bloque))
     o["modulos"] = normalizados
+    if o["menu"] != "no" and "music" in normalizados:
+        raise ValueError(_t("o.err.menu_music"))
     o["wifi"], o["logo_tr"] = bool(o["wifi"]), bool(o["logo_tr"])
     return o
 
 
 def leer_receta(texto):
-    """"turbor,nextor3,yen,logo=B,sin-wifi,extra=2" -> receta (para la linea de ordenes)."""
+    """"turbor,nextor3,yen,logo=B,sin-wifi,extra=2,menu-auto" -> receta (para la linea de ordenes)."""
     r = {}
     for t in (x.strip() for x in texto.split(",") if x.strip()):
         tl = t.lower()
@@ -157,6 +169,8 @@ def leer_receta(texto):
             r["wifi"] = tl == "wifi"
         elif tl in ("logo-tr", "sin-logo-tr"):
             r["logo_tr"] = tl == "logo-tr"
+        elif tl in ("menu-manual", "menu-auto", "sin-menu"):
+            r["menu"] = {"menu-manual": "manual", "menu-auto": "auto", "sin-menu": "no"}[tl]
         elif tl.startswith("logo="):
             r["logo"] = t[5:]
         elif tl.startswith("extra="):
@@ -477,7 +491,48 @@ def construir_dat(pack, r):
         dat = (disco + main + extra + _modulo(pack, r, "music", "MSX2PMUS.ROM") + pack.rom("X2EXTRTC.ROM", t["sub"])
                + pack.rom("KNMFIXV2.ROM", t["kanji"]) + _modulo(pack, r, "option", "FREE16KB.ROM") + jis1 + jis2)
     assert len(dat) == 512 * K, len(dat)
+    if r["menu"] != "no":
+        dat = poner_menu(dat, r["menu"] == "auto")[0]
     return dat
+
+
+# El menu de la SD (github.com/Papipapito/OCM-BIOS-menu). Va como parche en ocm_menu_datos.py: solo los bytes del menu.
+#   0   8   "OCMMENU" + version
+#   8   16  md5 de la MSX2PMUS.ROM para la que esta hecho
+#   24  2   desplazamiento del byte de modo en el bloque MUSIC (0 = manual, 1 = automatico)
+#   26  ..  registros: bloque ('M' = MUSIC, 'O' = OPTION), desplazamiento (2), longitud (2) y datos; un 0 cierra
+MENU_MUSIC, MENU_OPTION = 0x2C000, 0x3C000      # los bloques en el .DAT de firmware 2
+
+
+def poner_menu(dat, auto=False, idioma=None):
+    """El .DAT (MSX2+, firmware 2) con el menu de la SD en la Music-ROM -> (dat, True si entra el File-Hunter).
+    El File-Hunter necesita la BIOS del ESP8266 en la Option-ROM y libre su hueco de 6880h: si no, el menu va igual
+    y la tecla F no hace nada. Los textos del menu, en el idioma del programa (castellano o ingles)."""
+    import struct
+    from . import ocm_menu_datos
+    from .idioma import actual
+    parche = ocm_menu_datos.parche(idioma or actual())
+    if parche[:7] != b"OCMMENU":
+        raise ValueError(_t("o.err.menu_parche"))
+    dat = bytearray(dat)
+    if hashlib.md5(dat[MENU_MUSIC:MENU_MUSIC + 16 * K]).digest() != parche[8:24]:
+        raise ValueError(_t("o.err.menu_rom"))
+    modo = struct.unpack_from("<H", parche, 24)[0]
+    fh, p = False, 26
+    while parche[p]:
+        off, lon = struct.unpack_from("<HH", parche, p + 1)
+        datos = parche[p + 5:p + 5 + lon]
+        if parche[p:p + 1] == b"M":
+            dat[MENU_MUSIC + off:MENU_MUSIC + off + lon] = datos
+        elif parche[p:p + 1] == b"O":
+            opt = dat[MENU_OPTION:MENU_OPTION + 16 * K]
+            hueco = set(opt[off:off + lon + 16])          # libre: todo FF (con el logo de KdL) o todo C9 (ESP8266E.ROM)
+            if b"ESP8266 TCP/IP UNAPI" in opt and hueco in ({0xFF}, {0xC9}):
+                dat[MENU_OPTION + off:MENU_OPTION + off + lon] = datos
+                fh = True
+        p += 5 + lon
+    dat[MENU_MUSIC + modo] = 1 if auto else 0
+    return bytes(dat), fh
 
 
 def describir(r, pack=None, lang=None):
@@ -496,6 +551,8 @@ def describir(r, pack=None, lang=None):
     if q["logo_tr"]:
         p.append(tr(lang, "o.desc.logo_tr" if r["logo_tr"] else "o.desc.sin_logo_tr"))
     p.append(tr(lang, {c: x for c, x, _ in EXTRAS}[r["extra"]]) if r["extra"] != "1" else tr(lang, "o.desc.sin_extra"))
+    if r["menu"] != "no":
+        p.append(tr(lang, "o.desc.menu_auto" if r["menu"] == "auto" else "o.desc.menu_manual"))
     etiquetas = {c: n for c, n, _ in MODULOS}
     for bloque, especificacion in r["modulos"].items():
         nombre = especificacion.get("nombre") or os.path.basename(especificacion["ruta"])
@@ -589,6 +646,12 @@ def texto_bios(pack, datos, activo, versiones):
             otro = activo and nextor_de(r) and nextor_de(r) != activo
             L.append("%-13s se elige con: %s" % ("", "SDBIOS %s, XSYS3 y reinicio completo (abajo)" % nombre[-1]
                                                  if otro else "SDBIOS %s -R" % nombre[-1]))
+    for nombre, _, _, r in datos:
+        if r.get("menu", "no") != "no":
+            L += ["", "%s lleva el menu de la SD (ROM, DSK, ZIP y File-Hunter con la F):" % nombre,
+                  "  sale en cada arranque; ESC sigue al sistema." if r["menu"] == "auto" else
+                  "  sale si se enciende con la tecla G pulsada (o joystick 1 izquierda + disparo).",
+                  "  Con el no hay CALL MUSIC en el BASIC (los juegos con FM suenan igual)."]
     L += ["", "SDBIOS -R vuelve a la principal (OCM-BIOS.DAT).",
           "Si la BIOS no cambia: pulsacion larga del reset o SETSMART -F8FD.",
           "Boton de reset durante el parpadeo inicial: arranca la BIOS de la flash."]

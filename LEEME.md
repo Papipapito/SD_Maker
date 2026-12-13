@@ -64,6 +64,12 @@ MSXnano o MSXimus con Nextor 3 beta 2 conservando todas sus otras ROM y su drive
 del kernel base oficial y el driver Nextor 3 específico del hardware. Después de actualizar y grabar el pack se debe
 elegir **Nextor 3.0 final**; con los packs antiguos se mantiene la opción **Nextor 3.0 beta 2**.
 
+**Menú de la SD en el OCM** (sin publicar): las BIOS MSX2+ del MSXBOOK/OneChipBook/1chipMSX pueden llevar el menú de
+[OCM BIOS menu](https://github.com/Papipapito/OCM-BIOS-menu) (navegador de ROM/DSK, ZIP y File-Hunter), **manual** (con
+la G al encender) o **automático** (en cada arranque). Va dentro del programa como parche (`sdmaker/ocm_menu_datos.py`,
+solo los bytes del menú) y `ocm.poner_menu` lo aplica sobre la `MSX2PMUS.ROM` del pack del usuario. En la línea de
+órdenes: `menu-manual`, `menu-auto` o `sin-menu` en la receta de `--bios`.
+
 **BIOS OCM por módulos** (SD Maker 1.6): cada BIOS del MSXBOOK/OneChipBook/1chipMSX puede llevar sus propias ROM de
 extensión de 16 KB en los bloques Extra, Music y Option, elegidas del pack o desde un archivo externo.
 

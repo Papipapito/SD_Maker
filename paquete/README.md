@@ -451,6 +451,16 @@ These machines run KdL's **OCM-PLD** firmware and load their BIOS from the card 
    - **Boot logo**, with a picture of it. "Propio" is the one you made with the pack's ++Logo Toolkit.
    - **Option-ROM**: Wi-Fi (the ESP8266 BIOS, which detects the module by itself) and, on the turboR, its logo.
    - **Extra-ROM**: BASIC'n turbo 2.1, BASIC'n plus 2.0 or none.
+   - **SD menu** (MSX2+ BIOS images only): adds the [OCM BIOS menu](https://github.com/Papipapito/OCM-BIOS-menu) to
+     the BIOS. It runs before the system boots: a card browser that launches ROM and DSK files, opens `.ZIP` files
+     and downloads games with File-Hunter (F key).
+     - **no**: the BIOS is left as usual.
+     - **manual**: the menu opens when you power on holding **G** (or joystick 1 left + fire).
+     - **automatic**: it opens at every boot; **ESC** continues to the system.
+
+     The menu takes the Music-ROM: there is no `CALL MUSIC` in BASIC with it (FM games sound the same), and it cannot
+     be combined with a custom Music-ROM. File-Hunter needs Wi-Fi ticked under Option-ROM. The menu texts follow the
+     program's language.
    - **Advanced modules**: replaces Extra-ROM, Music-ROM/MSX-MUSIC or Option-ROM. **File-Hunter…** searches by name
      through the same HTTP API used by the MSXnano menu and downloads the selected item directly to the user's PC;
      SD Maker neither bundles nor redistributes it. Only exact **16 KB** results can be selected, and their size and

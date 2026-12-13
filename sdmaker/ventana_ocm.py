@@ -213,7 +213,7 @@ class DialogoModulos:
 class DialogoBios:
     def __init__(self, padre, pack, lista):
         self.pack = pack
-        self.lista = copy.deepcopy(lista)
+        self.lista = [(n, ocm.receta(r)) for n, r in copy.deepcopy(lista)]     # (las de antes no traen "menu")
         self.resultado = None
         self.actual = 0
         self.cargando = False
@@ -223,7 +223,8 @@ class DialogoBios:
         self.top.transient(padre)
         self.top.resizable(False, False)
         self.v = {"tipo": tk.StringVar(), "disco": tk.StringVar(), "teclado": tk.StringVar(), "logo": tk.StringVar(),
-                  "wifi": tk.BooleanVar(), "logo_tr": tk.BooleanVar(), "extra": tk.StringVar()}
+                  "wifi": tk.BooleanVar(), "logo_tr": tk.BooleanVar(), "extra": tk.StringVar(),
+                  "menu": tk.StringVar()}
         self.nombre = tk.StringVar()
         self._construir()
         self._rellenar_lista()
@@ -322,6 +323,14 @@ class DialogoBios:
         for clave, texto, _ in ocm.EXTRAS:
             self.r_extra[clave] = ttk.Radiobutton(caja, text=tx(texto), value=clave, variable=self.v["extra"])
             self.r_extra[clave].pack(side="left", padx=(0, 12))
+        fila += 1
+        titulo(tx("vo.bios_menu"))
+        caja = ttk.Frame(der)
+        caja.grid(row=fila, column=1, sticky="w", pady=(6, 6))
+        self.r_menu = {}
+        for clave, texto in ocm.MENUS:
+            self.r_menu[clave] = ttk.Radiobutton(caja, text=tx(texto), value=clave, variable=self.v["menu"])
+            self.r_menu[clave].pack(anchor="w")
         fila += 1
         titulo(tx("vo.bios_avanzados"))
         caja = ttk.Frame(der)
@@ -425,6 +434,8 @@ class DialogoBios:
             self.v["teclado"].set("bsl")
         if self.v["logo"].get() == "propio" and tipo != "msx2p":
             self.v["logo"].set("2")
+        if not q["menu"] and self.v["menu"].get() != "no":
+            self.v["menu"].set("no")
         self.cargando = False
         for clave, rb in self.r_disco.items():
             rb.state(["!disabled"] if clave in q["discos"] and clave in self.pack.nucleos else ["disabled"])
@@ -432,6 +443,8 @@ class DialogoBios:
             rb.state(["!disabled"] if clave in q["teclados"] else ["disabled"])
         for clave, rb in self.r_extra.items():
             rb.state(["!disabled"] if q["extra"] else ["disabled"])
+        for clave, rb in self.r_menu.items():
+            rb.state(["!disabled"] if q["menu"] else ["disabled"])
         self.c_logo.state(["!disabled", "readonly"] if q["logo"] else ["disabled"])
         propio = self.v["logo"].get() == "propio"
         self.ch_wifi.state(["!disabled"] if q["wifi"] and not propio else ["disabled"])
@@ -471,6 +484,10 @@ class DialogoBios:
             texto += tx("vo.bios_nota_turbor")
         if r["disco"].startswith("megasd") and r["tipo"] != "vacia":
             texto += tx("vo.bios_nota_megasd")
+        if r["menu"] != "no":
+            texto += tx("vo.bios_nota_menu")
+            if not propio and not r["wifi"]:
+                texto += tx("vo.bios_nota_menu_sin_fh")
         self.resumen["text"] = texto
         self._pintar_logo(r["logo"] if q["logo"] else None, r["tipo"])
 
