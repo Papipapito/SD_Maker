@@ -1,5 +1,5 @@
 """hacer_zip.py — el ZIP de la release: dist/MSX_SD_Maker_<version>.zip con una carpeta MSX_SD_Maker_<version>/ que
-lleva MSXsdmaker.exe, la carpeta sd/ (lo que se copia a la tarjeta: los ficheros de sd/ que estan en git; el programa usa
+lleva MSXsdmaker.exe con su carpeta _internal/ (1.9.2: --onedir), la carpeta sd/ (lo que se copia a la tarjeta: los ficheros de sd/ que estan en git; el programa usa
 esta carpeta y, si falta, la copia que lleva dentro el .exe), LEEME.md, README.md y LICENCIAS.md (sin capturas: las
 imagenes de la guia apuntan a las de GitHub) y la carpeta OCM-SDBIOS/ con su LEEME, donde se deja el pack de KdL para
 el MSXBOOK (el pack NO va en el ZIP). Para usarlo:
@@ -15,7 +15,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from sdmaker import VERSION  # noqa: E402
 
-EXE = os.path.join(AQUI, "dist", "MSXsdmaker.exe")
+PROG = os.path.join(AQUI, "dist", "MSXsdmaker")          # construir_exe.bat: --onedir
+EXE = os.path.join(PROG, "MSXsdmaker.exe")
 CAPTURAS = "https://raw.githubusercontent.com/Papipapito/SD_Maker/main/paquete/capturas/"
 
 
@@ -29,7 +30,10 @@ def main():
     carpeta = "MSX_SD_Maker_%s" % VERSION
     destino = os.path.join(AQUI, "dist", carpeta + ".zip")
     with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        z.write(EXE, carpeta + "/MSXsdmaker.exe")
+        for r, _, fs in os.walk(PROG):
+            for f in sorted(fs):
+                rel = os.path.relpath(os.path.join(r, f), PROG).replace(os.sep, "/")
+                z.write(os.path.join(r, f), "%s/%s" % (carpeta, rel))
         for n in ("LEEME.md", "README.md", "LICENCIAS.md"):
             texto = open(os.path.join(AQUI, "paquete", n), "rb").read().decode("utf-8")
             z.writestr("%s/%s" % (carpeta, n), texto.replace("](capturas/", "](" + CAPTURAS).encode("utf-8"))
@@ -45,9 +49,10 @@ def main():
     with zipfile.ZipFile(destino) as z:
         nombres = z.namelist()
     for n in nombres:
-        if "/sd/" not in n:
+        if "/sd/" not in n and "/_internal/" not in n:
             print("   " + n)
-    print("   %s/sd/: %d ficheros" % (carpeta, sum("/sd/" in n for n in nombres)))
+    print("   %s/sd/: %d ficheros; %s/_internal/: %d" % (carpeta, sum("/sd/" in n for n in nombres), carpeta,
+                                                     sum("/_internal/" in n for n in nombres)))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """publicar_paquete.py — copia el paquete de MSX SD Maker a la carpeta MSXsdmaker/ de un repositorio (MSXimus, MSXimus_138,
 MSXimus_zynq, MSXnano): el .exe, las instrucciones (LEEME.md, README.md), LICENCIAS.md, las capturas y el codigo fuente
-en fuente/. No hace commit: eso se hace en cada repo.
+en fuente/ (desde la 1.9.2 el programa es la carpeta MSXsdmaker.exe + _internal/). No hace commit: eso se hace en cada repo.
 Uso: python publicar_paquete.py <raiz del repo> [<raiz de otro repo>...]      (antes: construir_exe.bat)"""
 import os
 import shutil
@@ -27,10 +27,10 @@ def publicar(repo):
     if os.path.isdir(dst):
         shutil.rmtree(dst)
     os.makedirs(dst)
-    exe = os.path.join(AQUI, "dist", "MSXsdmaker.exe")
-    if not os.path.isfile(exe):
-        sys.exit("falta dist/MSXsdmaker.exe: ejecuta antes construir_exe.bat")
-    shutil.copy2(exe, dst)
+    prog = os.path.join(AQUI, "dist", "MSXsdmaker")
+    if not os.path.isfile(os.path.join(prog, "MSXsdmaker.exe")):
+        sys.exit("falta dist/MSXsdmaker/MSXsdmaker.exe: ejecuta antes construir_exe.bat")
+    copiar(prog, dst)
     for n in ("LEEME.md", "README.md", "LICENCIAS.md", "capturas"):
         copiar(os.path.join(AQUI, "paquete", n), os.path.join(dst, n))
     for n in FUENTE:
