@@ -1,4 +1,4 @@
-# MSX SD Maker 1.9.2 — preparar la tarjeta SD
+# MSX SD Maker 1.9.3 — preparar la tarjeta SD
 
 *[English version](README.md)*
 
@@ -461,6 +461,18 @@ Estas máquinas llevan el firmware **OCM-PLD** de KdL y cargan la BIOS desde la 
      las BIOS MSX-AUDIO habituales (48 KB) y los procesadores de texto (512 KB o más) no caben en estos bloques.
      La MSX-MUSIC adecuada ya viene en el pack y es la opción automática recomendada.
    - **Extra-ROM**: BASIC'n turbo 2.1, BASIC'n plus 2.0 o ninguna.
+   - **Menú de la SD** (solo en las BIOS MSX2+): añade a la BIOS el menú de
+     [OCM BIOS menu](https://github.com/Papipapito/OCM-BIOS-menu), que sale antes de que arranque el sistema: un
+     navegador de la tarjeta para lanzar ROM y DSK, que abre los `.ZIP` (ROM y discos), monta juntos los discos de un
+     mismo juego y descarga juegos con File-Hunter (tecla F).
+     - **no**: la BIOS queda como siempre.
+     - **manual**: el menú sale si enciendes con la tecla **G** pulsada (o joystick 1 izquierda + disparo).
+     - **automático**: sale en cada arranque; **ESC** sigue al sistema.
+
+     El menú ocupa la Music-ROM: con él no hay `CALL MUSIC` en el BASIC (los juegos con FM suenan igual), y no se
+     puede combinar con una Music-ROM personalizada. El File-Hunter necesita el WiFi marcado en la Option-ROM. Los
+     textos del menú salen en el idioma del programa. Para lanzar un disco de dentro de un ZIP el menú usa un fichero
+     de trabajo de 720K, `ZIPDISK.DSK`, que crea él mismo en la carpeta `TMP` de la tarjeta la primera vez.
 
    Por defecto: MSX2+ con Nextor 2.1.4, WiFi y logo MSX++, y una turboR de reserva.
 

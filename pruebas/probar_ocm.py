@@ -61,6 +61,62 @@ def probar_bios(pack, ruta):
             mal("sin pareja: " + s)
 
 
+def probar_menu(pack):
+    """El menu de la SD (receta "menu"): solo cambia la Music-ROM y, con la BIOS del ESP8266, el hueco de 6880h de
+    la Option-ROM; manual y automatico difieren en un byte; no entra en lo que no es MSX2+ ni con otra Music-ROM."""
+    from sdmaker import idioma
+    print("== 1b. El menu de la SD")
+    M, O, K = ocm.MENU_MUSIC, ocm.MENU_OPTION, 16 * 1024
+    antes = idioma.actual()
+    for lang in ("es", "en"):
+        idioma.fijar(lang)
+        for disco in [d for d in ("nextor214", "nextor3", "megasd1") if d in pack.nucleos]:
+            base = ocm.construir_dat(pack, ocm.receta(disco=disco))
+            man = ocm.construir_dat(pack, ocm.receta(disco=disco, menu="manual"))
+            aut = ocm.construir_dat(pack, ocm.receta(disco=disco, menu="auto"))
+            dif = [i for i in range(0, len(base), K) if base[i:i + K] != man[i:i + K]]
+            if dif != [M, O]:
+                mal("%s/%s: el menu cambia los bloques %s" % (lang, disco, [hex(x) for x in dif]))
+            if man[M:M + 4] != b"AB\x60\x47" or man[M + 4:M + 6] != b"\0\0":
+                mal("%s/%s: cabecera de la Music-ROM con menu: %s" % (lang, disco, man[M:M + 6].hex()))
+            d = [i for i in range(len(man)) if man[i] != aut[i]]
+            if d != [M + 0x789] or man[d[0]] != 0 or aut[d[0]] != 1:
+                mal("%s/%s: manual y automatico difieren en %s" % (lang, disco, [hex(x) for x in d[:5]]))
+            cambio = [i for i in range(K) if base[O + i] != man[O + i]]
+            if not cambio or cambio[0] != 0x2880 or man[O + 0x2880:O + 0x2882] != b"ZX" \
+                    or len({base[O + i] for i in range(0x2880, cambio[-1] + 1)}) != 1:
+                mal("%s/%s: el File-Hunter no esta en el hueco libre de la Option-ROM" % (lang, disco))
+        sin = ocm.construir_dat(pack, ocm.receta(menu="manual", wifi=False))
+        if sin[O:O + K] != ocm.construir_dat(pack, ocm.receta(wifi=False))[O:O + K]:
+            mal("%s: sin WiFi el menu toca la Option-ROM" % lang)
+        if ocm.poner_menu(ocm.construir_dat(pack, ocm.receta(wifi=False)))[1]:
+            mal("%s: sin WiFi dice que entra el File-Hunter" % lang)
+    es = ocm.poner_menu(ocm.construir_dat(pack, ocm.receta()), idioma="es")[0]
+    en = ocm.poner_menu(ocm.construir_dat(pack, ocm.receta()), idioma="en")[0]
+    if es == en:
+        mal("el menu sale igual en castellano y en ingles")
+    idioma.fijar(antes)
+    for tipo in ("turbor", "msx2", "msx1", "msx2p33", "vacia"):
+        r = ocm.receta(tipo=tipo, menu="auto", disco="megasd1" if tipo == "msx2p33" else "nextor214")
+        if r["menu"] != "no" or ocm.construir_dat(pack, r) != ocm.construir_dat(pack, dict(r, menu="no")):
+            mal("el menu entra en una BIOS %s" % tipo)
+    try:
+        ocm.receta(menu="manual", modulos={"music": {"origen": "pack", "nombre": "FREE16KB.ROM"}})
+        mal("deja poner el menu con otra Music-ROM")
+    except ValueError:
+        pass
+    try:
+        ocm.poner_menu(ocm.construir_dat(pack, ocm.receta(menu="manual")))
+        mal("deja poner el menu dos veces")
+    except ValueError:
+        pass
+    if ocm.leer_receta("msx2p,nextor214,menu-auto")["menu"] != "auto" or ocm.leer_receta("msx2p,sin-menu")["menu"] != "no":
+        mal("leer_receta no entiende menu-auto / sin-menu")
+    if "menu" not in ocm.describir(ocm.receta(menu="manual"), pack, "es").lower().replace("\u00fa", "u"):
+        mal("describir no nombra el menu")
+    print("  menu manual y automatico, en castellano e ingles, con y sin WiFi")
+
+
 def probar_nextor3_final(pack):
     """El pack 3.8.4 debe llevar exactamente los ficheros oficiales finales, no los de la beta 2."""
     if pack.version != "3.8.4":
@@ -183,6 +239,7 @@ def main():
     print(pack.texto(), "problemas:", pack.problemas() or "ninguno")
     probar_nextor3_final(pack)
     probar_bios(pack, ruta)
+    probar_menu(pack)
     caso("o1_defecto_3x200M", pack, ruta, trabajo, "1G", ["--n", "3", "--tam-particion", "200M"])
     caso("o2_nextor3_resto", pack, ruta, trabajo, "6G", ["--sistema", "nextor3", "--n", "1", "--resto"])
     caso("o3_mezcla", pack, ruta, trabajo, "1G", ["--n", "2", "--tam-particion", "300M", "--programas", "todos"],
@@ -190,6 +247,9 @@ def main():
                ("DA5", "turbor,megasd1,sin-logo-tr"), ("DA9", "vacia")], flash=True)
     caso("o4_megasd_4g", pack, ruta, trabajo, "5G", ["--esquema", "fat16-4g", "--n", "1"],
          bios=[("OCM-BIOS.DAT", "msx2p,megasd1,logo=9"), ("DA1", "msx2,megasd2,yen,extra=1")])
+    caso("o6_menu_sd", pack, ruta, trabajo, "1G", ["--tam-particion", "300M"],
+         bios=[("OCM-BIOS.DAT", "msx2p,nextor214,menu-auto"), ("DA1", "msx2p,nextor214,yen,menu-manual,sin-wifi"),
+               ("DA2", "turbor,nextor214")])
     if pack.tiene_propio():
         caso("o5_logo_propio", pack, ruta, trabajo, "1G", ["--tam-particion", "300M"],
              bios=[("OCM-BIOS.DAT", "msx2p,nextor214,logo=propio")])
