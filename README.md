@@ -20,7 +20,7 @@
 - (1.7) includes the final Nextor 3.0 system and a ROM/BIOS-pack creator. It can update an MSXnano or MSXimus
   Nextor 3 beta 2 pack while preserving all its other ROMs, or build a ROM from the official base kernel and a
   hardware-specific Nextor 3 driver;
-- (unreleased) can add the [OCM BIOS menu](https://github.com/Papipapito/OCM-BIOS-menu) to the MSX2+ OCM BIOS images:
+- (1.9.3) can add the [OCM BIOS menu](https://github.com/Papipapito/OCM-BIOS-menu) 1.3 to the MSX2+ OCM BIOS images:
   an SD browser for ROM/DSK/ZIP files with File-Hunter, opened with G at power-on (manual) or at every boot
   (automatic);
 - (1.6) lets each OCM BIOS use its own compatible 16 KB Extra, Music and Option ROM modules, selected from the pack
