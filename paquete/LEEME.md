@@ -1,4 +1,4 @@
-# MSX SD Maker 1.9.3 — preparar la tarjeta SD
+# MSX SD Maker 1.9.4 — preparar la tarjeta SD
 
 *[English version](README.md)*
 
@@ -189,7 +189,7 @@ Se copian en la primera partición, cada uno en su carpeta. Marca los que quiera
 | HUB | `hub` | Cliente de MSX Hub, para instalar programas desde internet | `HUBG` o `HUB` |
 | IA | `IA` | Cliente de chat con IA; tus claves van en `IA\ia.cfg` | `IA` |
 | mapper e indev | `mapper`, `indev.com` | `MAPPER` desactiva el mapeador de MSX-DOS 2 para programas antiguos | por su nombre |
-| Herramientas FPGA | `FPGA` | `MXUPDATE`: actualiza el core y el pack del MSXimus 60K/138K y del MSXnano (2.1.1 o posterior) desde MSX-DOS, con un `.UPD` de la tarjeta o por WiFi (`MXUPDATE /N`); por WiFi se pone al día él mismo antes de nada. `MXUPDATE /?` enseña las órdenes. En el 60K y la 138K, `MXUPDATE /O` baja las ondas del OPL4 (YRW801) de msx.barcelona y las graba en la flash. El MSXimus Z (Zynq) se actualiza por su cuenta. `MTVOL`: volumen del FM y del Wave del OPL4 (MSXimus y MoonTANG): `MTVOL FM 9`, `MTVOL WAVE 6`, `MTVOL FM M` (silencio); el número va de 0 a 18 de 3 en 3 (18 = máximo, 0 dB; cada paso son 3 dB); sin argumentos muestra los niveles | `MXUPDATE`, `MTVOL` |
+| Herramientas FPGA | `FPGA` | `MXUPDATE`: actualiza el core y el pack del MSXimus 60K/138K y del MSXnano (2.1.1 o posterior) desde MSX-DOS, con un `.UPD` de la tarjeta o por WiFi (`MXUPDATE /N`); por WiFi se pone al día él mismo antes de nada. `MXUPDATE /?` enseña las órdenes. En el 60K y la 138K, `MXUPDATE /O` baja las ondas del OPL4 (YRW801) de msx.barcelona y las graba en la flash. Si la placa tiene varios firmwares, se elige al actualizar y por defecto sale el que hay instalado. En la 138K, `MXUPDATE /T` instala la BIOS del turbo R desde tu propio `FS-A1ST.ROM` (no va en la tarjeta: tiene copyright) y `MXUPDATE /T-` la quita. El MSXimus Z (Zynq) se actualiza por su cuenta. `MTVOL`: volumen del FM y del Wave del OPL4 (MSXimus y MoonTANG): `MTVOL FM 9`, `MTVOL WAVE 6`, `MTVOL FM M` (silencio); el número va de 0 a 18 de 3 en 3 (18 = máximo, 0 dB; cada paso son 3 dB); sin argumentos muestra los niveles | `MXUPDATE`, `MTVOL` |
 
 Siempre que haya sistema se crean también estas carpetas vacías. **No las borres**:
 

@@ -1,4 +1,4 @@
-# MSX SD Maker 1.9.3 — preparing the SD card
+# MSX SD Maker 1.9.4 — preparing the SD card
 
 *[Versión en castellano](LEEME.md)*
 
@@ -189,7 +189,7 @@ They are copied to the first partition, each in its own folder. Tick the ones yo
 | HUB | `hub` | MSX Hub client, to install programs from the internet | `HUBG` or `HUB` |
 | IA | `IA` | AI chat client; your keys go in `IA\ia.cfg` | `IA` |
 | mapper e indev | `mapper`, `indev.com` | `MAPPER` disables the MSX-DOS 2 mapper routines for old software | by name |
-| Herramientas FPGA | `FPGA` | `MXUPDATE`: updates the core and the pack of the MSXimus 60K/138K and the MSXnano (2.1.1 or later) from MSX-DOS, from a `.UPD` on the card or over WiFi (`MXUPDATE /N`); over WiFi it first brings itself up to date. `MXUPDATE /?` shows the commands. On the 60K and the 138K, `MXUPDATE /O` downloads the OPL4 waves (YRW801) from msx.barcelona and writes them to the flash. The MSXimus Z (Zynq) updates itself. `MTVOL`: OPL4 FM and Wave volume (MSXimus and MoonTANG): `MTVOL FM 9`, `MTVOL WAVE 6`, `MTVOL FM M` (mute); the number goes from 0 to 18 in steps of 3 (18 = maximum, 0 dB; each step is 3 dB); with no arguments it shows the levels | `MXUPDATE`, `MTVOL` |
+| Herramientas FPGA | `FPGA` | `MXUPDATE`: updates the core and the pack of the MSXimus 60K/138K and the MSXnano (2.1.1 or later) from MSX-DOS, from a `.UPD` on the card or over WiFi (`MXUPDATE /N`); over WiFi it first brings itself up to date. `MXUPDATE /?` shows the commands. On the 60K and the 138K, `MXUPDATE /O` downloads the OPL4 waves (YRW801) from msx.barcelona and writes them to the flash. If the board has several firmwares, you choose one when updating and the installed one is the default. On the 138K, `MXUPDATE /T` installs the turbo R BIOS from your own `FS-A1ST.ROM` (not on the card: it is copyrighted) and `MXUPDATE /T-` removes it. The MSXimus Z (Zynq) updates itself. `MTVOL`: OPL4 FM and Wave volume (MSXimus and MoonTANG): `MTVOL FM 9`, `MTVOL WAVE 6`, `MTVOL FM M` (mute); the number goes from 0 to 18 in steps of 3 (18 = maximum, 0 dB; each step is 3 dB); with no arguments it shows the levels | `MXUPDATE`, `MTVOL` |
 
 Whenever a system is installed these empty folders are created too. **Do not delete them**:
 
